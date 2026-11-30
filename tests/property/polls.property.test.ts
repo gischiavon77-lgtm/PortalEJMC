@@ -139,7 +139,7 @@ describe('Property 15: Enquete encerrada rejeita votos', () => {
         fc.constantFrom<PollStatus>('ACTIVE', 'CLOSED'),
         fc.uuid(),
         fc.uuid(),
-        (status, pollId, userId) => {
+        (status, pollId, _userId) => {
           const poll: Poll = { id: pollId, status };
           const result = canSubmitVote(poll);
 

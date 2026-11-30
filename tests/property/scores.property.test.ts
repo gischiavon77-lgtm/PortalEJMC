@@ -41,11 +41,6 @@ describe('Property 16: Cálculo de pontuação', () => {
   }
 
   // Generator for infractions with realistic points
-  const POINTS_MAP: Record<InfractionType, number> = {
-    ATRASO: 1,
-    FALTA: 2,
-    DRESS_CODE: 1,
-  };
 
   const infractionArb = fc.record({
     id: fc.uuid(),

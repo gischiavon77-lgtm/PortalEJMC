@@ -10,7 +10,6 @@ import {
   hasPermission,
   PERMISSION_MATRIX,
   PERMISSION_PREDICATES,
-  ROLE_LEVEL,
   type Action,
   type PermissionUser,
 } from '@/lib/permissions';

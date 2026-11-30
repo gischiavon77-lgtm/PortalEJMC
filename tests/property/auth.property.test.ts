@@ -4,7 +4,7 @@
  * Valida: Requisitos 1.2, 1.4, 1.5, 3.1, 3.2, 3.3, 3.6, 4.4
  */
 
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { registerSchema } from '@/lib/validators/auth';
 import {
@@ -26,7 +26,7 @@ describe('Property 1: Erro genérico para credenciais inválidas', () => {
    */
   const GENERIC_AUTH_ERROR = 'Credenciais inválidas.';
 
-  function getLoginErrorMessage(scenario: 'email_not_found' | 'wrong_password'): string {
+  function getLoginErrorMessage(_scenario: 'email_not_found' | 'wrong_password'): string {
     // The auth system should always return the same generic message
     // regardless of the actual failure reason. This mirrors the logic
     // in src/lib/auth.ts authorize callback.
