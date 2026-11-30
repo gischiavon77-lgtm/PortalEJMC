@@ -114,8 +114,9 @@ npm run test:e2e # Playwright (ver abaixo)
    `E2E_ALLOWED_DB_REFS` com o identificador do projeto `portal-ejmc-dev`
    (o trecho antes de `.supabase.co` em `SUPABASE_URL`). **Nunca** coloque o
    projeto de produção.
-3. Feche o `npm run dev` (os E2E sobem o próprio servidor na porta 3100 e os
-   dois disputariam a pasta `.next`).
+3. Feche o `npm run dev` (os E2E fazem o build de produção e sobem
+   `next start` na porta 3100; os dois usariam a pasta `.next`). O build leva
+   uns 2 minutos.
 4. Rode `npm run test:e2e`.
 
 Os E2E usam o banco do `.env` (o `portal-ejmc-dev`). Antes de começar, criam

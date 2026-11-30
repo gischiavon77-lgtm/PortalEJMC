@@ -112,7 +112,7 @@ npm run format:check
 npm test               # vitest run (tests/unit + tests/property + src/**/*.test.*)
 npm run test:watch
 npx vitest run tests/unit/permissions.test.ts   # um arquivo só
-npm run test:e2e       # playwright: sobe o próprio `next dev` na porta 3100 e cria os usuários de teste
+npm run test:e2e       # playwright: faz o build, sobe `next start` na porta 3100 e cria os usuários de teste
 npx playwright install chromium                 # baixa o navegador usado pelos E2E (só o Chromium)
 
 npx prisma validate
@@ -276,9 +276,9 @@ O código evoluiu depois das specs. **Em caso de conflito, o código vale.** Dif
 - `tests/unit/`: componentes, hooks, helpers e rotas (com mocks de `auth`/Prisma).
 - `tests/property/`: fast-check com `numRuns: 100`. Testam lógica pura, sem banco.
 - `tests/e2e/`: Playwright em três viewports (`mobile` 320, `tablet` 768, `desktop` 1440), contra o banco do `.env`.
-  - Sobe o próprio `next dev` na **porta 3100**, com Resend e Google Calendar desligados (não envia email nem cria evento real). Feche o `npm run dev` antes: dois `next dev` disputam a `.next`.
+  - Roda contra o **build de produção** (`next build` + `next start` na **porta 3100**), com Resend e Google Calendar desligados (não envia email nem cria evento real). Com o `next dev` os testes ficavam instáveis (recompilação no meio da execução). O build leva uns 2 minutos e tenta duas vezes se o download das fontes do Google falhar. Feche o `npm run dev` antes: os dois usam a `.next`.
   - **Trava de banco** (`tests/e2e/support/db-guard.ts`): a preparação e a limpeza só rodam num banco local ou num projeto Supabase listado em `E2E_ALLOWED_DB_REFS` (no `.env` de quem desenvolve; só o projeto de desenvolvimento). Sem a variável, com outro projeto, com `NODE_ENV=production` ou com `VERCEL` definida, os E2E se recusam a rodar. Os usuários de teste não vêm de nenhum seed: só o `global-setup.ts` os cria.
-  - `global-setup.ts` cria/ativa um conjunto de usuários de teste **por viewport** (`e2e.<papel>.<viewport>@example.com`: admin, diretor, coordenador, membro e `bloqueio`), com senha aleatória gerada a cada execução (`E2E_PASSWORD`, nunca gravada), e abre cada página uma vez para o `next dev` compilar. `global-teardown.ts` apaga o que esses usuários criaram (comunicados, enquetes, votos, eventos, reservas, publicações e as contas do teste de cadastro) e os desativa. Código em `tests/e2e/support/`.
+  - `global-setup.ts` cria/ativa um conjunto de usuários de teste **por viewport** (`e2e.<papel>.<viewport>@example.com`: admin, diretor, coordenador, membro e `bloqueio`), com senha aleatória gerada a cada execução (`E2E_PASSWORD`, nunca gravada), e abre cada página uma vez para aquecer o servidor. `global-teardown.ts` apaga o que esses usuários criaram (comunicados, enquetes, votos, eventos, reservas, publicações e as contas do teste de cadastro) e os desativa. Código em `tests/e2e/support/`.
   - Seletores por papel e rótulo acessível (`getByRole`/`getByLabel`); `data-testid` só onde não há rótulo estável. Fixtures em `tests/e2e/fixtures.ts` (`adminPage`, `membroPage`, …, `submitLogin`, `loginAlert`, `sidebarOf`).
   - Reservas só são testadas em dia útil (o teste é pulado no fim de semana).
 - Regra de negócio nova deve nascer como função pura em `src/lib` para poder ser coberta por teste de propriedade.

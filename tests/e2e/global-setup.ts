@@ -6,14 +6,15 @@
  *    Playwright repassa a variável aos workers dos testes.
  * 2. Limpa sobras de execuções anteriores (ver `cleanupE2EData`).
  * 3. Cria/ativa os usuários de teste com essa senha.
- * 4. Aquece o `next dev`: entra como admin de teste e abre cada página uma
- *    vez, para a compilação sob demanda não estourar o tempo dos testes.
+ * 4. Aquece o servidor: entra como admin de teste e abre cada página uma
+ *    vez (conexões com o banco e caches prontos antes dos testes).
  */
 
 import { randomBytes } from 'node:crypto';
 
 import { chromium, type FullConfig } from '@playwright/test';
 
+import { stubStorageImages } from './fixtures';
 import { cleanupE2EData, createE2EPrisma, prepareE2EUsers } from './support/db';
 import { e2eEmail } from './support/e2e-users';
 
@@ -32,7 +33,9 @@ const WARM_UP_ROUTES = [
 async function warmUp(baseURL: string, password: string): Promise<void> {
   const browser = await chromium.launch();
   try {
-    const page = await browser.newPage({ baseURL });
+    const context = await browser.newContext({ baseURL });
+    await stubStorageImages(context);
+    const page = await context.newPage();
     page.setDefaultTimeout(120_000);
     await page.goto('/login', { waitUntil: 'networkidle' });
     await page.getByLabel('Email', { exact: true }).fill(e2eEmail('admin', 'desktop'));

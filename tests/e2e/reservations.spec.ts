@@ -38,14 +38,29 @@ test.describe('Reserva de computadores', () => {
         name: new RegExp(`^Disponível — PC ${pc} em .*Clique para reservar\\.$`),
       });
 
+    const confirm = membroPage.getByRole('dialog', { name: 'Confirmar Reserva' });
+    const cancel = membroPage.getByRole('dialog', { name: 'Cancelar Reserva' });
+    const anyOwnToday = membroPage.getByRole('button', {
+      name: /^Sua reserva no PC .*Clique para cancelar\.$/,
+    });
+
     await membroPage.goto('/reservas');
     await expect(membroPage.getByRole('heading', { level: 1, name: 'Reservas' })).toBeVisible();
 
+    // 0. Sobra de uma tentativa anterior (retry): cancela antes de começar.
+    if (await anyOwnToday.count()) {
+      await anyOwnToday.first().click();
+      await cancel.getByRole('button', { name: 'Cancelar Reserva' }).click();
+      await expect(cancel).toBeHidden();
+      await expect(anyOwnToday).toHaveCount(0);
+    }
+
     // 1. Reserva o primeiro PC
     await available(firstPc).click();
-    const confirm = membroPage.getByRole('dialog', { name: 'Confirmar Reserva' });
+    await expect(confirm).toContainText(`PC ${firstPc}`);
     await confirm.getByRole('button', { name: 'Confirmar' }).click();
     await expect(membroPage.getByText('Reserva realizada com sucesso!')).toBeVisible();
+    await expect(confirm).toBeHidden();
 
     const mine = membroPage.getByRole('button', {
       name: new RegExp(`^Sua reserva no PC ${firstPc} em .*Clique para cancelar\\.$`),
@@ -54,12 +69,13 @@ test.describe('Reserva de computadores', () => {
 
     // 2. Segunda reserva no mesmo dia é recusada
     await available(secondPc).click();
+    await expect(confirm).toContainText(`PC ${secondPc}`);
     await confirm.getByRole('button', { name: 'Confirmar' }).click();
     await expect(membroPage.getByText(/já possui uma reserva para este dia/i)).toBeVisible();
 
     // 3. Cancela a reserva e o PC volta a ficar disponível
+    await expect(confirm).toBeHidden();
     await mine.click();
-    const cancel = membroPage.getByRole('dialog', { name: 'Cancelar Reserva' });
     await cancel.getByRole('button', { name: 'Cancelar Reserva' }).click();
     await expect(membroPage.getByText('Reserva cancelada com sucesso!')).toBeVisible();
     await expect(available(firstPc)).toBeVisible();

@@ -1,4 +1,11 @@
-import { test as base, expect, type Browser, type Page, type TestInfo } from '@playwright/test';
+import {
+  test as base,
+  expect,
+  type Browser,
+  type BrowserContext,
+  type Page,
+  type TestInfo,
+} from '@playwright/test';
 
 import { e2eEmail, e2eName, e2ePassword, type E2ERole } from './support/e2e-users';
 
@@ -14,6 +21,25 @@ import { e2eEmail, e2eName, e2ePassword, type E2ERole } from './support/e2e-user
  */
 
 export type { E2ERole };
+
+/** PNG transparente de 1×1 pixel. */
+const BLANK_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64',
+);
+
+/**
+ * Responde as imagens do Storage (`/api/files/**`) com um PNG de 1 pixel.
+ * Nenhum teste verifica imagens, e o download real do Supabase Storage pode
+ * levar vários segundos por arquivo: sem isso, o evento `load` das páginas
+ * com fotos (página inicial, sidebar com avatar) estoura o tempo do teste.
+ * O HTML e as APIs continuam reais.
+ */
+export async function stubStorageImages(context: BrowserContext): Promise<void> {
+  await context.route('**/api/files/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'image/png', body: BLANK_PNG }),
+  );
+}
 
 export function userFor(role: E2ERole, testInfo: TestInfo) {
   const project = testInfo.project.name;
@@ -44,6 +70,7 @@ async function loggedInPage(browser: Browser, testInfo: TestInfo, role: E2ERole)
     isMobile,
     hasTouch,
   });
+  await stubStorageImages(context);
   const page = await context.newPage();
   await submitLogin(page, userFor(role, testInfo).email, e2ePassword());
   await page.waitForURL('**/dashboard', { timeout: 60_000 });
@@ -70,6 +97,11 @@ function roleFixture(role: E2ERole) {
 }
 
 export const test = base.extend<Fixtures>({
+  // O `page` padrão (sem login) também não baixa imagens do Storage.
+  context: async ({ context }, use) => {
+    await stubStorageImages(context);
+    await use(context);
+  },
   adminPage: roleFixture('admin'),
   diretorPage: roleFixture('diretor'),
   coordenadorPage: roleFixture('coordenador'),

@@ -10,9 +10,13 @@ const E2E_URL = `http://localhost:${E2E_PORT}`;
  * Playwright — E2E do Portal EJMC.
  * 3 viewports: mobile (320px), tablet (768px), desktop (1440px).
  *
- * - Sobe o próprio servidor (`next dev` na porta 3100) contra o banco do
- *   `.env`. Feche o `npm run dev` antes: dois `next dev` na mesma pasta
- *   disputam a `.next`.
+ * - Roda contra o BUILD DE PRODUÇÃO: `next build` + `next start` na porta
+ *   3100, com o banco do `.env`. Com o `next dev` os testes ficavam
+ *   instáveis (recompilação no meio da execução, ex.: quando o OneDrive
+ *   regrava arquivos). O build também é o mais perto do que vai ao ar.
+ *   Feche o `npm run dev` antes: os dois usam a pasta `.next`.
+ * - O build baixa as fontes do Google (`next/font`) e às vezes falha por
+ *   rede; por isso o comando tenta o build duas vezes.
  * - Nesse servidor, email (Resend) e Google Calendar ficam desligados,
  *   para os testes não enviarem emails nem criarem eventos reais.
  * - `global-setup.ts` cria os usuários de teste (um conjunto por viewport)
@@ -25,12 +29,10 @@ export default defineConfig({
   globalTeardown: './tests/e2e/global-teardown.ts',
   fullyParallel: true,
   forbidOnly: isCI,
-  // Uma nova tentativa local: o `next dev` às vezes devolve um erro passageiro
-  // (ex.: 'reading useContext') enquanto compila várias rotas ao mesmo tempo.
-  // Teste que só passa na segunda tentativa aparece como "flaky" no relatório.
+  // Uma nova tentativa local, para oscilações do banco remoto. Teste que só
+  // passa na segunda tentativa aparece como "flaky" no relatório.
   retries: isCI ? 2 : 1,
-  // Poucos workers: o `next dev` compila cada rota na primeira visita e o
-  // banco é remoto; paralelismo alto só gera timeouts.
+  // Poucos workers: o banco é remoto; paralelismo alto só gera timeouts.
   workers: isCI ? 1 : 3,
   reporter: isCI ? 'github' : [['list'], ['html', { open: 'never' }]],
   timeout: 60_000,
@@ -68,10 +70,11 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npx next dev -p ${E2E_PORT}`,
+    command: `(npx next build || npx next build) && npx next start -p ${E2E_PORT}`,
     url: `${E2E_URL}/login`,
     reuseExistingServer: false,
-    timeout: 180_000,
+    // Inclui o tempo do build (duas tentativas, se preciso).
+    timeout: 600_000,
     env: {
       NEXTAUTH_URL: E2E_URL,
       AUTH_URL: E2E_URL,
