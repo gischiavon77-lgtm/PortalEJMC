@@ -29,7 +29,7 @@ Não existe produção hoje. O projeto antigo na Vercel foi apagado e o banco an
 
 Nesta ordem:
 
-1. Atualizar o Next.js e tratar o `npm audit`.
+1. ~~Atualizar o Next.js e tratar o `npm audit`.~~ **Concluída** na branch `upgrade-next`: Next.js 16.4.6 + React 19, `next-auth` beta.32, ESLint 9 e `npm audit fix`. O audit foi de 38 falhas (3 críticas) para 8 (nenhuma crítica). O que sobrou está em "Pendências da migração para o Next.js 16".
 2. ~~Trocar o build `prisma db push --accept-data-loss` por `prisma migrate deploy` e gerar a migração que falta.~~ **Concluída** (commit `7d065a8`): o build usa `prisma migrate deploy` e a migração `20260612000000_redesign_project` cobre o redesenho de `Project`. Como o deploy será do zero, não resta baseline a fazer.
 3. ~~Mover PDFs e fotos em base64 do banco para o Supabase Storage.~~ **Concluída no código** (ver "Arquivos (Supabase Storage)"). No ambiente de desenvolvimento (`portal-ejmc-dev`) os dois buckets privados já existem. Falta criá-los, com `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY`, no ambiente de produção.
 4. ~~Reconsultar cargo e status no banco a cada requisição, em vez de confiar no JWT.~~ **Concluída**: o callback `jwt` confere o usuário no banco a cada leitura de sessão (`src/lib/session-refresh.ts`).
@@ -38,6 +38,16 @@ Nesta ordem:
 7. Cadastro por código de ativação.
 8. LGPD: política de privacidade, revisão do CPF e RLS no Supabase.
 9. Atualizar o `docs/SETUP.md`.
+
+### Pendências da migração para o Next.js 16
+
+- **Falhas que sobraram no `npm audit`** (8, nenhuma crítica):
+  - `effect` (alta), só na CLI do Prisma (`prisma` → `@prisma/config`). Não roda no app, só em `migrate`/`generate`. A correção só existe no Prisma 8 (ainda `rc`).
+  - `glob`/`minimatch`/`rimraf`/`gaxios` (moderadas), via `googleapis` 173. A correção exige o `googleapis` 190 (troca de versão principal).
+- **Avisos de lint do React Compiler** (`react-hooks/set-state-in-effect` e `react-hooks/refs`, hoje como aviso): refatorar os formulários que reiniciam o estado num `useEffect` (usar `key` ou estado derivado).
+- **ESLint 10**: subir quando os plugins do `eslint-config-next` (react, import, jsx-a11y) aceitarem; o ESLint 9 já não recebe suporte.
+- **Vercel**: o Next 16 exige Node ≥ 20.9; escolher Node 22 ou 24 no projeto.
+- O build baixa as fontes do Google (`next/font`) e às vezes falha por rede; repetir o build resolve.
 
 ## Funcionalidades planejadas
 
@@ -93,7 +103,7 @@ Telas públicas (login, cadastro, 403) usam as classes `auth-card`, `auth-input`
 
 ## Stack
 
-- **Next.js 14.2 (App Router)** + React 18 + TypeScript (`strict`), alias `@/*` → `src/*`
+- **Next.js 16 (App Router, Turbopack)** + React 19 + TypeScript (`strict`), alias `@/*` → `src/*`. Exige Node ≥ 20.9.
 - **Prisma 7** + PostgreSQL (Supabase) via driver adapter `@prisma/adapter-pg`
 - **NextAuth v5 (beta)** — Credentials + Google, sessão JWT
 - **Zod 4** para validação, **Tailwind 3** para estilo
@@ -106,7 +116,7 @@ Telas públicas (login, cadastro, 403) usam as classes `auth-card`, `auth-input`
 
 ```bash
 npm run dev            # servidor local em http://localhost:3000
-npm run lint           # next lint
+npm run lint           # eslint . (ESLint 9, config em eslint.config.mjs)
 npm run format         # prettier --write
 npm run format:check
 npm test               # vitest run (tests/unit + tests/property + src/**/*.test.*)
@@ -126,7 +136,7 @@ npx prisma studio
 
 **Mudança de schema**: edite `prisma/schema.prisma`, rode `npx prisma migrate dev --name <nome>` contra um banco de desenvolvimento e commite a pasta gerada em `prisma/migrations/`. Nunca use `prisma db push` em banco compartilhado. `npm run db:status` mostra as migrações pendentes (só leitura).
 
-O build da Vercel ignora erros de ESLint (`ignoreDuringBuilds: true`), então rode `npm run lint` manualmente.
+O `next build` não roda mais o lint (o Next 16 removeu o `next lint`), então rode `npm run lint` manualmente.
 
 ## Ambiente
 
@@ -154,10 +164,15 @@ src/
   hooks/               usePermission, useCurrentUser, useSessionExpiredRedirect
   lib/                 auth, RBAC, prisma, regras de domínio, integrações
     validators/        schemas Zod, um arquivo por módulo
-  middleware.ts
+  proxy.ts             proteção de rotas (antigo middleware.ts)
 prisma/                schema.prisma, migrations/, seed.ts
 tests/                 unit/, property/, e2e/
 ```
+
+### Next.js 16: o que mudou no código
+
+- `params` e `searchParams` chegam como Promise. As páginas usam `await Promise.resolve(props.params)`; o `withAuth` resolve `params` antes de chamar o handler, então os handlers leem `ctx.params.id` direto.
+- `src/lib/prisma.ts` guarda o cliente em `globalThis` também em produção: no build o módulo aparece em mais de um pacote do servidor, e cada cópia abria seu próprio pool (estourava o limite de 15 clientes do pooler do Supabase).
 
 ### Padrão de cada módulo
 
@@ -171,7 +186,7 @@ tests/                 unit/, property/, e2e/
 - `src/lib/auth.config.ts`: parte Edge-safe (callbacks `jwt`/`session`, sessão de 8h). O JWT carrega só `id`, `role`, `area`, `status`; `name`/`email`/`picture` são removidos de propósito para manter o cookie pequeno (erro 494 na Vercel).
 - `src/lib/auth.ts`: providers (Credentials + Google), bcrypt, Prisma. Exporta `auth`, `handlers`, `signIn`, `signOut`.
 - `src/lib/rate-limit.ts`: bloqueio de 15 min após 5 falhas em 15 min. `src/lib/google-auth.ts`: login Google cria conta `PENDING`.
-- `src/middleware.ts` só verifica se o cookie de sessão existe. A validação real da sessão acontece em `(portal)/layout.tsx` e nas páginas via `auth()`. Uma rota privada nova precisa entrar em `PRIVATE_PREFIXES`.
+- `src/proxy.ts` (o antigo `middleware.ts`, renomeado no Next 16; roda em Node.js) só verifica se o cookie de sessão existe. A validação real da sessão acontece em `(portal)/layout.tsx` e nas páginas via `auth()`. Uma rota privada nova precisa entrar em `PRIVATE_PREFIXES`.
 - Como o JWT não tem nome nem email, busque esses dados no banco (`/api/users/me`, `useCurrentUser`).
 - `role`, `area` e `status` são reconsultados no banco a cada `auth()`: o callback `jwt` de `src/lib/auth.ts` chama `refreshTokenFromDatabase` (`src/lib/session-refresh.ts`). Conta desativada, pendente, rejeitada ou removida faz `auth()` devolver `null` (páginas redirecionam para `/login`, APIs respondem 401); rebaixamento e troca de área valem na requisição seguinte. Custa uma consulta por chave primária por chamada de `auth()`.
 - `session.user` já vem atualizado; `loadPermissionUser(userId)` (usado em `api/scores`) ficou redundante, mas continua funcionando.
@@ -262,7 +277,7 @@ O código evoluiu depois das specs. **Em caso de conflito, o código vale.** Dif
 ## Convenções
 
 - **Prettier**: aspas simples, ponto e vírgula, vírgula final, 100 colunas, 2 espaços, LF.
-- **ESLint**: `next/core-web-vitals` + `next/typescript` + `prettier`. Variável não usada é erro, exceto com prefixo `_`.
+- **ESLint 9** (flat config em `eslint.config.mjs`): `eslint-config-next/core-web-vitals` + `eslint-config-next/typescript` + `eslint-config-prettier/flat`. Variável não usada é erro, exceto com prefixo `_`. `react-hooks/set-state-in-effect` e `react-hooks/refs` estão como aviso (ver pendências).
 - Componentes em PascalCase com export nomeado; utilitários e validadores em kebab/camel case. Imports sempre por `@/`.
 - Rotas de página em português (`/comunicados`), rotas de API e identificadores de código em inglês (`/api/announcements`).
 - Arquivos abrem com um bloco JSDoc em pt-BR explicando propósito e decisões, citando `Task`/`Req`/`Property` quando houver.

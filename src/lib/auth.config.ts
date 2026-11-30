@@ -2,7 +2,7 @@
  * NextAuth v5 — configuração base compatível com Edge Runtime.
  *
  * Task 4.3 (split obrigatório para Edge):
- *   O middleware Next.js (`src/middleware.ts`) executa no Edge Runtime,
+ *   O antigo middleware do Next.js rodava no Edge Runtime,
  *   onde Prisma Client e `bcryptjs` não rodam (dependem de APIs Node).
  *   `src/lib/auth.ts` importa Prisma e bcrypt em Credentials.authorize e
  *   `findOrCreateGoogleUser` no callback `signIn`, então não pode ser
@@ -21,7 +21,8 @@
  *        adiciona Credentials + Google + callback `signIn` (que toca o
  *        banco para Google) e exporta `auth/handlers/signIn/signOut`.
  *
- *     3) `middleware.ts` — `import { authConfig }` daqui (sem Prisma /
+ *     3) `middleware.ts` (hoje `src/proxy.ts`, que só confere o cookie e
+ *        não importa mais daqui) — `import { authConfig }` daqui (sem Prisma /
  *        bcrypt na árvore) e usa `NextAuth(authConfig).auth` para
  *        validar o JWT e proteger rotas.
  *

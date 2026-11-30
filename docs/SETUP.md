@@ -1,6 +1,6 @@
 # Portal Interno EJMC — Setup local
 
-Guia rápido para preparar o ambiente de desenvolvimento (Next.js 14 + Prisma 7 + PostgreSQL).
+Guia rápido para preparar o ambiente de desenvolvimento (Next.js 16 + React 19 + Prisma 7 + PostgreSQL).
 
 ## 1. Pré‑requisitos
 

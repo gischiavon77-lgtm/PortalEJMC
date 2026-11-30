@@ -8,7 +8,7 @@
  *   - 4.2 → `hasPermission` com checagens customizadas (área GP) já
  *           implementada aqui; 4.2 documenta o uso e cobre testes
  *           adicionais conforme novas ações forem incluídas.
- *   - 4.3 → middleware Next.js (`src/middleware.ts`) usa `hasPermission`
+ *   - 4.3 → proxy do Next.js (`src/proxy.ts`, antigo middleware) usa `hasPermission`
  *           para proteger rotas autenticadas e responde 403 quando a
  *           ação requerida não é satisfeita.
  *   - 4.4 → wrapper de API Routes (decorator `withAuth(action)`) usa

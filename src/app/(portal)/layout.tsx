@@ -15,7 +15,7 @@ import { PortalShell } from '@/components/layout/PortalShell';
  *
  * ─── Por que checar `auth()` aqui se já temos o middleware? ─────────
  *
- * O middleware (`src/middleware.ts`, Task 4.3) já redireciona
+ * O proxy (`src/proxy.ts`, antigo middleware, Task 4.3) já redireciona
  * requisições não autenticadas para `/login`. Esta segunda checagem
  * é **defesa em profundidade** (Property/Req 1.1, 1.3 / design.md):
  *
