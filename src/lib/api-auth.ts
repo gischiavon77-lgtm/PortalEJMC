@@ -233,11 +233,16 @@ export type AuthenticatedHandler<P = unknown> = (
 
 /**
  * Forma do `routeContext` que o Next.js passa para o handler. No App
- * Router, a assinatura é `(req, { params })` — `params` pode ser
- * `undefined` em rotas estáticas e é uma `Promise<Record<...>>` em
- * Next 15+, mas mantemos genérico para não acoplar a uma versão.
+ * Router, a assinatura é `(req, { params })`. Desde o Next 15, `params`
+ * é uma `Promise`; aceitamos também o valor direto (testes, Next 14).
+ * `undefined` em rotas estáticas.
  */
 export interface NextRouteContext<P = unknown> {
+  params?: P | Promise<P>;
+}
+
+/** `routeContext` com `params` já resolvido — o que `getContext` recebe. */
+export interface ResolvedRouteContext<P = unknown> {
   params?: P;
 }
 
@@ -251,7 +256,7 @@ export interface NextRouteContext<P = unknown> {
  */
 export type ContextResolver<P = unknown> = (
   req: NextRequest,
-  routeContext: NextRouteContext<P>,
+  routeContext: ResolvedRouteContext<P>,
 ) => PermissionContext | undefined | Promise<PermissionContext | undefined>;
 
 /**
@@ -262,7 +267,9 @@ export type ContextResolver<P = unknown> = (
  *   1. Resolve a sessão via `auth()`. Sem sessão → 401.
  *   2. Se `action !== null`, resolve o `PermissionContext` (via
  *      `getContext`, se fornecido) e chama `hasPermission`. Falha → 403.
- *   3. Caso aprovado, chama o handler com `(req, { session, params })`.
+ *   3. Caso aprovado, chama o handler com `(req, { session, params })`,
+ *      com `params` já resolvido (no Next 15+ ele chega como Promise; o
+ *      wrapper faz o `await` uma vez, e os handlers leem `params.id` direto).
  *   4. Captura `UnauthorizedError`/`ForbiddenError` lançados pelo
  *      handler ou por chamadas internas a `requireSession`/
  *      `requirePermission`, convertendo-os no Response 401/403 padrão.
@@ -277,9 +284,11 @@ export function withAuth<P = unknown>(
   getContext?: ContextResolver<P>,
 ): (req: NextRequest, routeContext?: NextRouteContext<P>) => Promise<Response> {
   return async (req, routeContext) => {
-    const ctx: NextRouteContext<P> = routeContext ?? {};
-
     try {
+      const ctx: ResolvedRouteContext<P> = {
+        params: routeContext?.params === undefined ? undefined : await routeContext.params,
+      };
+
       const session = await auth();
       if (!session?.user) {
         return unauthorizedResponse();

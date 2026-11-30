@@ -318,6 +318,23 @@ describe('withAuth', () => {
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
+  it('resolve params que chegam como Promise (Next 15+) antes do handler e do getContext', async () => {
+    authMock.mockResolvedValueOnce(buildSession({ role: 'ADMIN' }));
+
+    const getContext = vi.fn<ContextResolver<{ id: string }>>(() => undefined);
+    const handler = vi.fn(async (_req: unknown, ctx: { params?: { id: string } }) =>
+      Response.json({ id: ctx.params?.id }),
+    );
+
+    const wrapped = withAuth<{ id: string }>('infraction:delete', handler, getContext);
+    const res = await wrapped(buildRequest('http://localhost/api/scores/abc'), {
+      params: Promise.resolve({ id: 'abc' }),
+    });
+
+    expect(getContext.mock.calls[0]?.[1]).toEqual({ params: { id: 'abc' } });
+    expect(await res.json()).toEqual({ id: 'abc' });
+  });
+
   it('converte UnauthorizedError lançado pelo handler em 401', async () => {
     // Handler que valida algo internamente e descobre tarde que a
     // sessão é insuficiente — ex.: chamada a `requireSession` profunda.
