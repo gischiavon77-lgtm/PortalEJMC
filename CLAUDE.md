@@ -7,14 +7,23 @@ Portal web interno da empresa júnior EJMC (até ~80 usuários): dashboard, cron
 - Sempre explicar as mudanças em português.
 - Nunca alterar o arquivo `.env`.
 
-## Situação do deploy (atualizado em 2026-11-15)
+## Situação do deploy (atualizado em 2026-11-30)
 
 Não existe produção hoje. O projeto antigo na Vercel foi apagado e o banco antigo expirou. O deploy será feito do zero, com um banco novo.
 
-- Num banco novo e vazio, o `prisma migrate deploy` do build aplica as 5 migrações de `prisma/migrations/` desde o início. Não é preciso baseline.
+- Num banco novo e vazio, o `prisma migrate deploy` do build aplica as 10 migrações de `prisma/migrations/` desde o início. Não é preciso baseline.
 - Depois das migrações, rode `npx prisma db seed` com `SEED_ADMIN_PASSWORD` definida para criar os dados iniciais (admin `admin@ejmc.com`).
 - Não há dados antigos a preservar nem a migrar.
 - O passo a passo está em `docs/DEPLOY.md`.
+
+## Ambiente de desenvolvimento (Supabase)
+
+- O `.env` aponta para o projeto Supabase **`portal-ejmc-dev`** (criado em novembro de 2026). É o banco de desenvolvimento, não o banco antigo que expirou.
+- Os buckets privados `portal-imagens` e `portal-propostas` já existem nesse projeto.
+- **O plano gratuito do Supabase pausa projetos sem uso** (cerca de uma semana sem atividade). Pausado, o banco recusa conexões: o Prisma falha com `ENOTFOUND`/"tenant/user ... not found" ou "Can't reach database server", e o Storage também para.
+- **Como restaurar:** no painel do Supabase (supabase.com/dashboard), abra o projeto `portal-ejmc-dev` e clique em **Restore project**. Leva alguns minutos; os dados e os buckets voltam como estavam. Depois confira com `npm run db:status`.
+- Projeto pausado por muito tempo (cerca de 90 dias) pode deixar de poder ser restaurado pelo painel. Use o banco com alguma frequência ou restaure assim que perceber.
+- Passo a passo também em `docs/SETUP.md`.
 
 ## Pendências prioritárias
 
@@ -22,7 +31,7 @@ Nesta ordem:
 
 1. Atualizar o Next.js e tratar o `npm audit`.
 2. ~~Trocar o build `prisma db push --accept-data-loss` por `prisma migrate deploy` e gerar a migração que falta.~~ **Concluída** (commit `7d065a8`): o build usa `prisma migrate deploy` e a migração `20260612000000_redesign_project` cobre o redesenho de `Project`. Como o deploy será do zero, não resta baseline a fazer.
-3. ~~Mover PDFs e fotos em base64 do banco para o Supabase Storage.~~ **Concluída no código** (ver "Arquivos (Supabase Storage)"). Falta criar os dois buckets privados e definir `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` no ambiente; ainda não foi testado contra um Supabase real.
+3. ~~Mover PDFs e fotos em base64 do banco para o Supabase Storage.~~ **Concluída no código** (ver "Arquivos (Supabase Storage)"). No ambiente de desenvolvimento (`portal-ejmc-dev`) os dois buckets privados já existem. Falta criá-los, com `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY`, no ambiente de produção.
 4. ~~Reconsultar cargo e status no banco a cada requisição, em vez de confiar no JWT.~~ **Concluída**: o callback `jwt` confere o usuário no banco a cada leitura de sessão (`src/lib/session-refresh.ts`).
 5. ~~Remover a senha padrão do admin do seed e alinhar o `docs/DEPLOY.md`.~~ **Concluída**: o seed exige `SEED_ADMIN_PASSWORD` e falha sem ela.
 6. Ajustar o SSL em `src/lib/prisma.ts`.
@@ -260,7 +269,7 @@ O código evoluiu depois das specs. **Em caso de conflito, o código vale.** Dif
 - Estilo com classes Tailwind e os tokens da seção "Identidade visual". Um token novo precisa ser mapeado em `tailwind.config.ts` (e espelhado em `globals.css`), senão a classe não gera CSS.
 - Responsivo a partir de 320px; breakpoints `tablet` (768px) e `desktop` (1024px); alvos de toque de 44px no mobile.
 - Reaproveite `@/components/ui` antes de criar componente base novo.
-- Commits: Conventional Commits em pt-BR, sem acentos (`feat: ...`, `fix: ...`, `style: ...`). Trabalho corrente na branch `ajustes`; `main` será a branch de produção quando o deploy existir.
+- Commits: Conventional Commits em pt-BR, sem acentos (`feat: ...`, `fix: ...`, `style: ...`). Trabalho corrente na branch `redesign`; `main` será a branch de produção quando o deploy existir.
 
 ## Testes
 

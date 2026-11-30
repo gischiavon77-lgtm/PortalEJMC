@@ -19,41 +19,65 @@ npm install
 Copie o exemplo e preencha com valores reais:
 
 ```bash
-cp .env.local.example .env.local
+cp .env.local.example .env
 ```
 
-Edite `.env.local` e ajuste pelo menos:
+Edite `.env` e ajuste pelo menos:
 
 - `DATABASE_URL` — string de conexão PostgreSQL (`postgresql://user:pass@host:5432/portal_ejmc?schema=public`)
 - `NEXTAUTH_SECRET` — gere com `openssl rand -base64 32`
 - `NEXTAUTH_URL` — URL base local (`http://localhost:3000`)
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` — credenciais OAuth do Google (opcional para login local com email/senha)
 - `RESEND_API_KEY` — necessário para emails de aprovação/rejeição
-- `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` — necessários para enviar e exibir arquivos (avatares, fotos, propostas). Sem eles, essas funções respondem 503. Os buckets a criar estão em `docs/DEPLOY.md`, seção "Arquivos no Supabase Storage".
+- `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` — necessários para enviar e exibir arquivos (avatares, fotos, propostas). Sem eles, essas funções respondem 503. No projeto de desenvolvimento (`portal-ejmc-dev`, ver seção 4) os buckets `portal-imagens` e `portal-propostas` já existem; para um projeto novo, veja `docs/DEPLOY.md`, seção "Arquivos no Supabase Storage".
 
-> Obs.: a Prisma CLI carrega `.env.local` automaticamente porque
-> `prisma.config.ts` faz `import 'dotenv/config'`.
+> Obs.: a Prisma CLI carrega as variáveis via `import 'dotenv/config'` em
+> `prisma.config.ts`, que lê só o arquivo `.env` (não o `.env.local`). O
+> projeto usa `.env`, lido tanto pelo Next.js quanto pela Prisma CLI.
 
-## 4. Banco de dados — primeira migração
+## 4. Banco de dados de desenvolvimento (Supabase `portal-ejmc-dev`)
+
+O `.env` aponta para o projeto Supabase **`portal-ejmc-dev`**, criado em
+novembro de 2026 para desenvolvimento. Os buckets privados `portal-imagens`
+e `portal-propostas` já existem nele.
 
 A configuração do banco fica em `prisma.config.ts` (Prisma 7+ não aceita
-mais `url` no `schema.prisma`). Com `DATABASE_URL` já definida em
-`.env.local`, execute na raiz do projeto:
+mais `url` no `schema.prisma`). O schema é versionado pelas **10 migrações**
+de `prisma/migrations/`:
 
 ```bash
-# Cria o banco se não existir, gera a primeira migração e aplica
-npx prisma migrate dev --name init
+# Mostra as migrações pendentes (só leitura)
+npm run db:status
 
-# Popula o banco com dados iniciais (admin padrão, KPIs, configuração de
-# infrações, 7 computadores) — usa prisma/seed.ts
-npx prisma db seed
+# Aplica as pendentes
+npx prisma migrate deploy
+
+# Dados iniciais (admin admin@ejmc.com, KPIs, configuração de infrações,
+# computadores). Exige SEED_ADMIN_PASSWORD; não existe senha padrão.
+SEED_ADMIN_PASSWORD='uma-senha-forte' npx prisma db seed
 ```
 
-Se algo der errado (por exemplo, banco já com tabelas), use:
+Para mudar o schema, edite `prisma/schema.prisma` e gere uma migração nova com
+`npx prisma migrate dev --name <nome>`. Nunca use `prisma db push` em banco
+compartilhado.
 
-```bash
-npx prisma migrate reset   # APAGA tudo e re-aplica migrações + seed
-```
+### Projeto pausado por inatividade
+
+O plano gratuito do Supabase **pausa projetos sem uso** (cerca de uma semana
+sem atividade). Pausado, o banco recusa conexões: o Prisma falha com
+`ENOTFOUND`, "tenant/user ... not found" ou "Can't reach database server", e o
+upload/download de arquivos também para.
+
+Para restaurar:
+
+1. Entre em [supabase.com/dashboard](https://supabase.com/dashboard) e abra o
+   projeto `portal-ejmc-dev`.
+2. Clique em **Restore project** e aguarde alguns minutos. Dados e buckets
+   voltam como estavam.
+3. Confira com `npm run db:status`.
+
+Projeto pausado por muito tempo (cerca de 90 dias) pode deixar de poder ser
+restaurado pelo painel; restaure assim que perceber.
 
 ## 5. Comandos úteis do Prisma
 
@@ -85,8 +109,11 @@ npm run test:e2e # Playwright
 
 ## 7. Troubleshooting
 
-- **`Environment variable not found: DATABASE_URL`** → confira se `.env.local`
+- **`Environment variable not found: DATABASE_URL`** → confira se `.env`
   está na raiz do projeto e se a variável está definida sem aspas extras.
+- **`ENOTFOUND` / "tenant/user ... not found" / "Can't reach database server"**
+  → o projeto Supabase provavelmente foi pausado por inatividade. Veja
+  "Projeto pausado por inatividade" na seção 4.
 - **`P3014` shadow database error** → o usuário do Postgres precisa de
   permissão `CREATEDB` para o Prisma criar o shadow database usado por
   `migrate dev`. Em Postgres locais, basta `ALTER USER seu_user CREATEDB;`.
