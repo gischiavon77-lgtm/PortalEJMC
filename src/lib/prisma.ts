@@ -8,9 +8,14 @@
  *   alteração. Sem cache, cada reload criaria uma nova `PrismaClient`,
  *   abrindo conexões adicionais até esgotar o pool do Postgres. A solução
  *   recomendada pela documentação oficial é guardar a instância em
- *   `globalThis` no ambiente de desenvolvimento. Em produção, o módulo é
- *   carregado uma única vez por processo, então basta criar a instância
- *   normalmente.
+ *   `globalThis`.
+ *
+ *   Guardamos também em PRODUÇÃO: no Next.js 16 (Turbopack) este módulo
+ *   aparece em mais de um pacote do servidor (páginas e rotas de API), e
+ *   cada cópia criava seu próprio cliente com pool de conexões. No mesmo
+ *   processo eram dois pools, acima do limite de 15 clientes do pooler do
+ *   Supabase em modo sessão (erro EMAXCONNSESSION). Com o `globalThis`,
+ *   todas as cópias usam o mesmo cliente.
  *
  * Driver adapter (Prisma 7):
  *   A partir do Prisma 7 a `PrismaClient` exige um driver adapter — não há
@@ -57,15 +62,14 @@ const createPrismaClient = (): PrismaClient => {
   });
 };
 
-// Cache na global para sobreviver ao hot reload do Next.js em dev.
+// Cache na global: hot reload em dev e várias cópias do módulo no build.
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
 export const prisma: PrismaClient = globalForPrisma.prisma ?? createPrismaClient();
 
-if (process.env.NODE_ENV !== 'production') {
-  globalForPrisma.prisma = prisma;
-}
+// Em todos os ambientes (ver cabeçalho): um cliente só por processo.
+globalForPrisma.prisma = prisma;
 
 export default prisma;

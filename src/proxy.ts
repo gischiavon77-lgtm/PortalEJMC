@@ -1,5 +1,10 @@
 /**
- * Middleware Next.js — proteção de rotas autenticadas (Task 4.3).
+ * Proxy do Next.js — proteção de rotas autenticadas (Task 4.3).
+ *
+ * No Next.js 16 o antigo `middleware.ts` passou a se chamar `proxy.ts`
+ * (função `proxy`) e roda no runtime Node.js, não mais no Edge. Este
+ * arquivo só confere se o cookie de sessão existe, sem importar nada de
+ * auth, então a troca não muda o comportamento.
  *
  * Versão simplificada que verifica a existência do cookie de sessão
  * sem reprocessar/reemitir o JWT (evita erro 494 REQUEST_HEADER_TOO_LARGE
@@ -50,7 +55,7 @@ function hasSessionCookie(req: NextRequest): boolean {
   );
 }
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
 
   // Rota pública: deixa passar
