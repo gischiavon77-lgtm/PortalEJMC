@@ -49,19 +49,15 @@ vi.mock('@/lib/google-calendar', () => ({
   isGoogleCalendarConfigured: () => isGoogleCalendarConfiguredMock(),
 }));
 
-const {
-  findUniqueMock,
-  findUniqueOrThrowMock,
-  findManyMock,
-  countMock,
-  updateMock,
-} = vi.hoisted(() => ({
-  findUniqueMock: vi.fn(),
-  findUniqueOrThrowMock: vi.fn(),
-  findManyMock: vi.fn(),
-  countMock: vi.fn(),
-  updateMock: vi.fn(),
-}));
+const { findUniqueMock, findUniqueOrThrowMock, findManyMock, countMock, updateMock } = vi.hoisted(
+  () => ({
+    findUniqueMock: vi.fn(),
+    findUniqueOrThrowMock: vi.fn(),
+    findManyMock: vi.fn(),
+    countMock: vi.fn(),
+    updateMock: vi.fn(),
+  }),
+);
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {

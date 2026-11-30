@@ -151,9 +151,7 @@ describe('requirePermission', () => {
     // poderia confundir o cliente sobre o motivo do bloqueio.
     authMock.mockResolvedValueOnce(null);
 
-    await expect(
-      requirePermission('goal:create'),
-    ).rejects.toBeInstanceOf(UnauthorizedError);
+    await expect(requirePermission('goal:create')).rejects.toBeInstanceOf(UnauthorizedError);
   });
 
   it('lança ForbiddenError quando a sessão existe mas hasPermission falha', async () => {
@@ -161,9 +159,7 @@ describe('requirePermission', () => {
     // `goal:create` é uma escolha conservadora (Diretor+/Admin).
     authMock.mockResolvedValueOnce(buildSession({ role: 'MEMBRO' }));
 
-    await expect(
-      requirePermission('goal:create'),
-    ).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(requirePermission('goal:create')).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it('resolve para a sessão quando o usuário tem permissão pela matriz', async () => {
@@ -182,9 +178,7 @@ describe('requirePermission', () => {
     const session = buildSession({ role: 'MEMBRO', area: 'GESTAO_PESSOAS' });
     authMock.mockResolvedValueOnce(session);
 
-    await expect(
-      requirePermission('infraction:create'),
-    ).resolves.toBe(session);
+    await expect(requirePermission('infraction:create')).resolves.toBe(session);
   });
 
   it('passa o context recebido para o RBAC (não ignora o argumento)', async () => {

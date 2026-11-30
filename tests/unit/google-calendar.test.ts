@@ -136,9 +136,9 @@ describe('modo no-op (sem credenciais)', () => {
   it('listGoogleEvents retorna [] sem chamar a Google', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    await expect(
-      listGoogleEvents(new Date('2025-01-01'), new Date('2025-02-01')),
-    ).resolves.toEqual([]);
+    await expect(listGoogleEvents(new Date('2025-01-01'), new Date('2025-02-01'))).resolves.toEqual(
+      [],
+    );
     expect(listMock).not.toHaveBeenCalled();
   });
 });
@@ -284,9 +284,7 @@ describe('retry inline (backoff curto)', () => {
     insertMock.mockRejectedValue(Object.assign(new Error('boom'), { code: 503 }));
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    await expect(createGoogleEvent(validInput)).rejects.toBeInstanceOf(
-      GoogleCalendarError,
-    );
+    await expect(createGoogleEvent(validInput)).rejects.toBeInstanceOf(GoogleCalendarError);
 
     // 1ª chamada + 2 retries = 3 tentativas no total.
     expect(insertMock).toHaveBeenCalledTimes(3);
@@ -296,9 +294,7 @@ describe('retry inline (backoff curto)', () => {
     insertMock.mockRejectedValueOnce(Object.assign(new Error('forbidden'), { code: 403 }));
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    await expect(createGoogleEvent(validInput)).rejects.toBeInstanceOf(
-      GoogleCalendarError,
-    );
+    await expect(createGoogleEvent(validInput)).rejects.toBeInstanceOf(GoogleCalendarError);
 
     expect(insertMock).toHaveBeenCalledTimes(1);
   });

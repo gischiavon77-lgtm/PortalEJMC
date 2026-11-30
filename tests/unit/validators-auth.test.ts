@@ -52,9 +52,7 @@ describe('registerSchema — entradas válidas', () => {
 describe('registerSchema — validação do nome', () => {
   it('rejeita nome com menos de 3 caracteres', () => {
     const result = registerSchema.safeParse({ ...validInput, name: 'Ab' });
-    expect(firstMessageFor(result, 'name')).toBe(
-      REGISTER_VALIDATION_MESSAGES.name.tooShort,
-    );
+    expect(firstMessageFor(result, 'name')).toBe(REGISTER_VALIDATION_MESSAGES.name.tooShort);
   });
 
   it('rejeita nome com mais de 150 caracteres', () => {
@@ -62,42 +60,32 @@ describe('registerSchema — validação do nome', () => {
       ...validInput,
       name: 'A'.repeat(NAME_MAX_LENGTH + 1),
     });
-    expect(firstMessageFor(result, 'name')).toBe(
-      REGISTER_VALIDATION_MESSAGES.name.tooLong,
-    );
+    expect(firstMessageFor(result, 'name')).toBe(REGISTER_VALIDATION_MESSAGES.name.tooLong);
   });
 
   it('rejeita nome ausente', () => {
     const { name: _name, ...rest } = validInput;
     const result = registerSchema.safeParse(rest);
-    expect(firstMessageFor(result, 'name')).toBe(
-      REGISTER_VALIDATION_MESSAGES.name.required,
-    );
+    expect(firstMessageFor(result, 'name')).toBe(REGISTER_VALIDATION_MESSAGES.name.required);
   });
 });
 
 describe('registerSchema — validação do email', () => {
   it('rejeita email sem @', () => {
     const result = registerSchema.safeParse({ ...validInput, email: 'sem-arroba' });
-    expect(firstMessageFor(result, 'email')).toBe(
-      REGISTER_VALIDATION_MESSAGES.email.invalid,
-    );
+    expect(firstMessageFor(result, 'email')).toBe(REGISTER_VALIDATION_MESSAGES.email.invalid);
   });
 
   it('rejeita string vazia', () => {
     const result = registerSchema.safeParse({ ...validInput, email: '' });
     // O `.min(1)` dispara primeiro com a mensagem de "obrigatório".
-    expect(firstMessageFor(result, 'email')).toBe(
-      REGISTER_VALIDATION_MESSAGES.email.required,
-    );
+    expect(firstMessageFor(result, 'email')).toBe(REGISTER_VALIDATION_MESSAGES.email.required);
   });
 
   it('rejeita email ausente', () => {
     const { email: _email, ...rest } = validInput;
     const result = registerSchema.safeParse(rest);
-    expect(firstMessageFor(result, 'email')).toBe(
-      REGISTER_VALIDATION_MESSAGES.email.required,
-    );
+    expect(firstMessageFor(result, 'email')).toBe(REGISTER_VALIDATION_MESSAGES.email.required);
   });
 });
 
@@ -112,9 +100,7 @@ describe('registerSchema — validação da senha', () => {
   it('rejeita senha excedendo o tamanho máximo', () => {
     const longPassword = 'A'.repeat(PASSWORD_MAX_LENGTH) + 'a1';
     const result = registerSchema.safeParse({ ...validInput, password: longPassword });
-    expect(firstMessageFor(result, 'password')).toBe(
-      REGISTER_VALIDATION_MESSAGES.password.tooLong,
-    );
+    expect(firstMessageFor(result, 'password')).toBe(REGISTER_VALIDATION_MESSAGES.password.tooLong);
   });
 
   it('rejeita senha sem letra maiúscula', () => {

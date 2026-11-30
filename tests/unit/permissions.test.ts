@@ -25,13 +25,7 @@ import {
 
 const ROLES: UserRole[] = ['ADMIN', 'DIRETOR', 'GERENTE', 'COORDENADOR', 'MEMBRO'];
 
-const NON_GP_AREAS: Area[] = [
-  'VENDAS',
-  'PRESIDENCIA',
-  'PROJETOS',
-  'MARKETING',
-  'ADM_FIN',
-];
+const NON_GP_AREAS: Area[] = ['VENDAS', 'PRESIDENCIA', 'PROJETOS', 'MARKETING', 'ADM_FIN'];
 
 function user(role: UserRole, area: Area | null = null): PermissionUser {
   return { role, area };
@@ -142,9 +136,7 @@ describe('hasPermission — predicados de área (Gestão de Pessoas)', () => {
     // independentemente do papel hierárquico. Um Membro de GP precisa
     // conseguir registrar.
     for (const role of ROLES) {
-      expect(
-        hasPermission(user(role, 'GESTAO_PESSOAS'), 'infraction:create'),
-      ).toBe(true);
+      expect(hasPermission(user(role, 'GESTAO_PESSOAS'), 'infraction:create')).toBe(true);
     }
   });
 
@@ -164,19 +156,11 @@ describe('hasPermission — predicados de área (Gestão de Pessoas)', () => {
     // Diretor/Admin; o predicado cobre todos os membros de GP.
     expect(hasPermission(user('DIRETOR', 'VENDAS'), 'infraction:delete')).toBe(true);
     expect(hasPermission(user('ADMIN', null), 'infraction:delete')).toBe(true);
-    expect(
-      hasPermission(user('MEMBRO', 'GESTAO_PESSOAS'), 'infraction:delete'),
-    ).toBe(true);
-    expect(
-      hasPermission(user('COORDENADOR', 'GESTAO_PESSOAS'), 'infraction:delete'),
-    ).toBe(true);
+    expect(hasPermission(user('MEMBRO', 'GESTAO_PESSOAS'), 'infraction:delete')).toBe(true);
+    expect(hasPermission(user('COORDENADOR', 'GESTAO_PESSOAS'), 'infraction:delete')).toBe(true);
 
     // Membro fora de GP não passa por nenhum dos dois caminhos.
-    expect(
-      hasPermission(user('MEMBRO', 'VENDAS'), 'infraction:delete'),
-    ).toBe(false);
-    expect(
-      hasPermission(user('GERENTE', 'MARKETING'), 'infraction:delete'),
-    ).toBe(false);
+    expect(hasPermission(user('MEMBRO', 'VENDAS'), 'infraction:delete')).toBe(false);
+    expect(hasPermission(user('GERENTE', 'MARKETING'), 'infraction:delete')).toBe(false);
   });
 });

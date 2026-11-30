@@ -97,11 +97,7 @@ describe('useSessionExpiredRedirect — rotas públicas', () => {
   // querystring), portanto basta cobrir `/login`, `/cadastro`, `/` e
   // sub-rotas. Querystrings (ex.: `?error=AccountPending`) são
   // descartados pelo router antes de chegarem ao hook.
-  it.each([
-    ['/login'],
-    ['/cadastro'],
-    ['/'],
-  ])('não redireciona quando o pathname é %s', (path) => {
+  it.each([['/login'], ['/cadastro'], ['/']])('não redireciona quando o pathname é %s', (path) => {
     pathnameMock.mockReturnValue(path);
     useSessionMock.mockReturnValueOnce({ data: {}, status: 'authenticated' });
     useSessionMock.mockReturnValueOnce({ data: null, status: 'unauthenticated' });
