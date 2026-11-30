@@ -1,106 +1,67 @@
 import { test, expect } from './fixtures';
+import { E2E_PROJECTS } from './support/e2e-users';
 
 /**
- * E2E Tests: Computer Reservations (Reservas)
- * Covers task 21.6 — reserva de computador com validação de regras.
+ * E2E: reserva de computadores (Task 21.6).
+ * Só se reserva para hoje, em dia útil, uma por pessoa por dia.
+ *
+ * Cada viewport usa computadores diferentes (1–3 para reservar, 4–6 para
+ * a segunda tentativa), para as três execuções paralelas não disputarem
+ * o mesmo PC. Em fim de semana o teste é pulado.
  */
 
+function todayInSaoPaulo(): { iso: string; weekday: number } {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    weekday: 'short',
+  }).formatToParts(new Date());
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(get('weekday'));
+  return { iso: `${get('year')}-${get('month')}-${get('day')}`, weekday };
+}
+
 test.describe('Reserva de computadores', () => {
-  test('deve criar uma reserva em um slot disponível', async ({ membroPage }) => {
+  test('reserva para hoje, recusa a segunda no mesmo dia e cancela', async ({
+    membroPage,
+  }, testInfo) => {
+    const { weekday } = todayInSaoPaulo();
+    test.skip(weekday === 0 || weekday === 6, 'Reservas só valem em dia útil.');
+
+    const index = E2E_PROJECTS.indexOf(testInfo.project.name as (typeof E2E_PROJECTS)[number]);
+    const firstPc = index + 1;
+    const secondPc = index + 4;
+    const available = (pc: number) =>
+      membroPage.getByRole('button', {
+        name: new RegExp(`^Disponível — PC ${pc} em .*Clique para reservar\\.$`),
+      });
+
     await membroPage.goto('/reservas');
+    await expect(membroPage.getByRole('heading', { level: 1, name: 'Reservas' })).toBeVisible();
 
-    // Wait for the reservation grid to load
-    await expect(membroPage.getByTestId('reservations-grid')).toBeVisible();
+    // 1. Reserva o primeiro PC
+    await available(firstPc).click();
+    const confirm = membroPage.getByRole('dialog', { name: 'Confirmar Reserva' });
+    await confirm.getByRole('button', { name: 'Confirmar' }).click();
+    await expect(membroPage.getByText('Reserva realizada com sucesso!')).toBeVisible();
 
-    // Click on an available slot (first available)
-    const availableSlot = membroPage
-      .getByTestId('reservations-grid')
-      .locator('[data-testid^="slot-available-"]')
-      .first();
-    await availableSlot.click();
+    const mine = membroPage.getByRole('button', {
+      name: new RegExp(`^Sua reserva no PC ${firstPc} em .*Clique para cancelar\\.$`),
+    });
+    await expect(mine).toBeVisible();
 
-    // Confirm the reservation
-    await membroPage.getByTestId('confirm-reservation-btn').click();
+    // 2. Segunda reserva no mesmo dia é recusada
+    await available(secondPc).click();
+    await confirm.getByRole('button', { name: 'Confirmar' }).click();
+    await expect(membroPage.getByText(/já possui uma reserva para este dia/i)).toBeVisible();
 
-    // Verify success message
-    await expect(membroPage.getByText(/reserva confirmada|reservado com sucesso/i)).toBeVisible();
-
-    // Verify the slot now shows as reserved in the grid
-    await membroPage.goto('/reservas');
-    await expect(membroPage.getByTestId('reservations-grid')).toBeVisible();
-
-    // There should be at least one "my reservation" indicator
-    const myReservation = membroPage
-      .getByTestId('reservations-grid')
-      .locator('[data-testid^="slot-mine-"]')
-      .first();
-    await expect(myReservation).toBeVisible();
-  });
-
-  test('não deve permitir reservar o mesmo dia novamente', async ({ membroPage }) => {
-    await membroPage.goto('/reservas');
-
-    // Try to reserve another computer on the same day we already have a reservation
-    // Find a slot on the same day as existing reservation
-    const occupiedDay = membroPage
-      .getByTestId('reservations-grid')
-      .locator('[data-testid^="slot-mine-"]')
-      .first();
-
-    // Get the day from the slot's data attribute
-    const slotId = await occupiedDay.getAttribute('data-testid');
-    // Extract day info — format: slot-mine-{computerId}-{date}
-    const parts = slotId?.split('-') ?? [];
-    const reservedDate = parts.slice(3).join('-'); // date part
-
-    // Try to click another computer for the same date
-    const anotherSlotSameDay = membroPage
-      .getByTestId('reservations-grid')
-      .locator(`[data-testid^="slot-available-"][data-testid$="-${reservedDate}"]`)
-      .first();
-
-    const slotExists = await anotherSlotSameDay.isVisible().catch(() => false);
-    if (slotExists) {
-      await anotherSlotSameDay.click();
-      await membroPage.getByTestId('confirm-reservation-btn').click();
-
-      // Should see error about max 1 reservation per day
-      await expect(
-        membroPage.getByText(/já possui.*reserva.*dia|máximo.*reserva.*por dia/i),
-      ).toBeVisible();
-    }
-  });
-
-  test('deve cancelar uma reserva futura e liberar o slot', async ({ membroPage }) => {
-    await membroPage.goto('/reservas');
-
-    // Find my reservation
-    const myReservation = membroPage
-      .getByTestId('reservations-grid')
-      .locator('[data-testid^="slot-mine-"]')
-      .first();
-
-    const isVisible = await myReservation.isVisible().catch(() => false);
-    if (!isVisible) {
-      // Skip if no reservation found — need to create one first
-      test.skip();
-      return;
-    }
-
-    // Click on my reservation to see details/cancel option
-    await myReservation.click();
-
-    // Click cancel button
-    await membroPage.getByTestId('cancel-reservation-btn').click();
-
-    // Confirm cancellation
-    await membroPage.getByTestId('confirm-action-btn').click();
-
-    // Verify cancellation success
-    await expect(membroPage.getByText(/reserva cancelada|cancelado com sucesso/i)).toBeVisible();
-
-    // Verify slot is now available again
-    await membroPage.goto('/reservas');
-    await expect(membroPage.getByTestId('reservations-grid')).toBeVisible();
+    // 3. Cancela a reserva e o PC volta a ficar disponível
+    await mine.click();
+    const cancel = membroPage.getByRole('dialog', { name: 'Cancelar Reserva' });
+    await cancel.getByRole('button', { name: 'Cancelar Reserva' }).click();
+    await expect(membroPage.getByText('Reserva cancelada com sucesso!')).toBeVisible();
+    await expect(available(firstPc)).toBeVisible();
   });
 });

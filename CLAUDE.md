@@ -112,8 +112,8 @@ npm run format:check
 npm test               # vitest run (tests/unit + tests/property + src/**/*.test.*)
 npm run test:watch
 npx vitest run tests/unit/permissions.test.ts   # um arquivo só
-npm run test:e2e       # playwright (sobe `npm run dev` sozinho; precisa de banco com seed)
-npm run test:e2e:install                        # baixa os browsers do Playwright
+npm run test:e2e       # playwright: sobe o próprio `next dev` na porta 3100 e cria os usuários de teste
+npx playwright install chromium                 # baixa o navegador usado pelos E2E (só o Chromium)
 
 npx prisma validate
 npx prisma generate                 # também roda no postinstall
@@ -275,5 +275,9 @@ O código evoluiu depois das specs. **Em caso de conflito, o código vale.** Dif
 
 - `tests/unit/`: componentes, hooks, helpers e rotas (com mocks de `auth`/Prisma).
 - `tests/property/`: fast-check com `numRuns: 100`. Testam lógica pura, sem banco.
-- `tests/e2e/`: Playwright em três viewports (`mobile` 320, `tablet` 768, `desktop` 1440). Login via `tests/e2e/fixtures.ts` com seletores `data-testid`. As fixtures esperam usuários `admin`, `diretor`, `coordenador` e `membro`, mas `prisma/seed.ts` só cria o admin; os outros precisam existir no banco para os E2E passarem.
+- `tests/e2e/`: Playwright em três viewports (`mobile` 320, `tablet` 768, `desktop` 1440), contra o banco do `.env`.
+  - Sobe o próprio `next dev` na **porta 3100**, com Resend e Google Calendar desligados (não envia email nem cria evento real). Feche o `npm run dev` antes: dois `next dev` disputam a `.next`.
+  - `global-setup.ts` cria/ativa um conjunto de usuários de teste **por viewport** (`e2e.<papel>.<viewport>@example.com`: admin, diretor, coordenador, membro e `bloqueio`), com senha aleatória gerada a cada execução (`E2E_PASSWORD`, nunca gravada), e abre cada página uma vez para o `next dev` compilar. `global-teardown.ts` apaga o que esses usuários criaram (comunicados, enquetes, votos, eventos, reservas, publicações e as contas do teste de cadastro) e os desativa. Código em `tests/e2e/support/`.
+  - Seletores por papel e rótulo acessível (`getByRole`/`getByLabel`); `data-testid` só onde não há rótulo estável. Fixtures em `tests/e2e/fixtures.ts` (`adminPage`, `membroPage`, …, `submitLogin`, `loginAlert`, `sidebarOf`).
+  - Reservas só são testadas em dia útil (o teste é pulado no fim de semana).
 - Regra de negócio nova deve nascer como função pura em `src/lib` para poder ser coberta por teste de propriedade.

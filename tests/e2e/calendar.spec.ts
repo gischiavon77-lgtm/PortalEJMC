@@ -4,8 +4,8 @@ import { test, expect } from './fixtures';
  * E2E (Fase 4 da reforma): um evento futuro criado no calendário aparece
  * em "Próximos Eventos" na página inicial, com a categoria escolhida.
  *
- * Roda contra o app e o banco reais (`npm run test:e2e`). Precisa de banco
- * com seed e do usuário de teste "coordenador" de `fixtures.ts`.
+ * Roda contra o app e o banco do `.env` (`npm run test:e2e`); os usuários
+ * de teste são criados pelo `global-setup.ts`.
  *
  * O evento é marcado para amanhã às 09:00, para ficar entre os próximos
  * mesmo que o banco já tenha outros eventos (a lista mostra os 5 primeiros).
@@ -23,20 +23,35 @@ function tomorrowAt10(): string {
   return tomorrowAt9().replace('T09:00', 'T10:00');
 }
 
-test.describe('Cronograma — evento futuro em "Próximos Eventos"', () => {
-  const title = `Evento E2E ${Date.now()}`;
+/** Amanhã cai no mês seguinte (ex.: hoje é o último dia do mês)? */
+function tomorrowIsNextMonth(): boolean {
+  const today = new Date();
+  const tomorrow = new Date(today);
+  tomorrow.setDate(today.getDate() + 1);
+  return tomorrow.getMonth() !== today.getMonth();
+}
 
-  test('coordenador cria evento e ele aparece na página inicial', async ({ coordenadorPage }) => {
+test.describe('Cronograma — evento futuro em "Próximos Eventos"', () => {
+  test('coordenador cria evento e ele aparece na página inicial', async ({
+    coordenadorPage,
+  }, testInfo) => {
+    const title = `Evento E2E ${testInfo.project.name} ${Date.now()}`;
     await coordenadorPage.goto('/cronograma');
 
     await coordenadorPage.getByRole('button', { name: /novo evento/i }).click();
-    await coordenadorPage.getByLabel('Título').fill(title);
-    await coordenadorPage.getByTestId('event-category').selectOption('CAPACITACAO');
-    await coordenadorPage.getByLabel('Início').fill(tomorrowAt9());
-    await coordenadorPage.getByLabel('Fim').fill(tomorrowAt10());
-    await coordenadorPage.getByRole('button', { name: 'Criar evento' }).click();
+    const dialog = coordenadorPage.getByRole('dialog', { name: 'Novo evento' });
+    await dialog.getByLabel('Título').fill(title);
+    await dialog.getByTestId('event-category').selectOption('CAPACITACAO');
+    await dialog.getByLabel('Início').fill(tomorrowAt9());
+    await dialog.getByLabel('Fim').fill(tomorrowAt10());
+    await dialog.getByRole('button', { name: 'Criar evento', exact: true }).click();
 
-    // O evento aparece no calendário com a categoria escolhida.
+    await expect(dialog).toBeHidden();
+
+    // O evento aparece no calendário com a categoria escolhida (no mês dele).
+    if (tomorrowIsNextMonth()) {
+      await coordenadorPage.getByRole('button', { name: 'Próximo mês' }).click();
+    }
     await expect(
       coordenadorPage.locator('[data-testid="calendar-event"][data-category="CAPACITACAO"]', {
         hasText: title,

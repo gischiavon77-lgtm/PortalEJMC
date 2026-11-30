@@ -1,133 +1,71 @@
-import { test, expect, TEST_USERS } from './fixtures';
+import { test, expect, loginAlert, submitLogin, userFor } from './fixtures';
+import { E2E_EMAIL_DOMAIN, E2E_SIGNUP_PREFIX } from './support/e2e-users';
 
 /**
- * E2E Tests: Authentication flows
- * Covers tasks 21.2 (cadastro → aprovação → login → dashboard)
- * and 21.3 (login inválido + bloqueio após 5 tentativas).
+ * E2E: autenticação.
+ * Task 21.2 (cadastro → aprovação → login → página inicial) e
+ * Task 21.3 (login inválido com mensagem genérica + bloqueio após 5 falhas).
  */
 
-test.describe('Fluxo completo de cadastro → aprovação → login → dashboard', () => {
-  const newUser = {
-    name: 'Novo Membro Teste',
-    email: `teste.e2e.${Date.now()}@ejmc.com.br`,
-    password: 'SenhaSegura1',
-  };
+const GENERIC_ERROR = /credenciais inválidas/i;
 
-  test('deve completar o fluxo: cadastro → aprovação por admin → login → dashboard', async ({
+test.describe('Cadastro → aprovação → login', () => {
+  test('nova conta fica pendente, admin aprova e a pessoa entra', async ({
     page,
     adminPage,
-  }) => {
-    // 1. Navigate to /cadastro and fill the registration form
+  }, testInfo) => {
+    const email = `${E2E_SIGNUP_PREFIX}${testInfo.project.name}.${Date.now()}@${E2E_EMAIL_DOMAIN}`;
+    const password = 'SenhaSegura1';
+
+    // 1. Cadastro
     await page.goto('/cadastro');
+    await page.getByLabel('Nome completo').fill('E2E Cadastro');
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await page.getByLabel('Senha', { exact: true }).fill(password);
+    await page.getByLabel('Confirmar senha', { exact: true }).fill(password);
+    await page.getByRole('button', { name: 'Criar conta' }).click();
+    await expect(page.getByRole('status')).toContainText(/aguardando aprovação/i);
 
-    await page.getByTestId('register-name').fill(newUser.name);
-    await page.getByTestId('register-email').fill(newUser.email);
-    await page.getByTestId('register-password').fill(newUser.password);
-    await page.getByTestId('register-confirm-password').fill(newUser.password);
-    await page.getByTestId('register-submit').click();
+    // 2. Antes da aprovação, o login é recusado com o aviso de pendência
+    await submitLogin(page, email, password);
+    await expect(loginAlert(page)).toContainText(/aguardando aprovação/i);
 
-    // 2. Verify "aguardando aprovação" message
-    await expect(page.getByText(/aguardando aprovação/i)).toBeVisible();
+    // 3. Admin aprova na aba Pendentes
+    await adminPage.goto('/admin?status=PENDING');
+    const row = adminPage.getByRole('row', { name: new RegExp(email.replace(/\./g, '\\.')) });
+    await row.getByRole('button', { name: 'Aprovar' }).click();
+    await expect(adminPage.getByText(/conta aprovada com sucesso/i)).toBeVisible();
 
-    // 3. Admin approves the new account
-    await adminPage.goto('/admin');
-
-    // Find the pending user and approve
-    const pendingRow = adminPage.getByTestId('pending-users').getByText(newUser.email);
-    await expect(pendingRow).toBeVisible();
-
-    await adminPage
-      .getByTestId('pending-users')
-      .getByRole('row', { name: new RegExp(newUser.email) })
-      .getByTestId('approve-user-btn')
-      .click();
-
-    // Confirm the approval action
-    await adminPage.getByTestId('confirm-action-btn').click();
-
-    // Wait for status change
-    await expect(adminPage.getByText(/aprovado com sucesso/i)).toBeVisible();
-
-    // 4. New user logs in with their credentials
-    await page.goto('/login');
-    await page.getByTestId('login-email').fill(newUser.email);
-    await page.getByTestId('login-password').fill(newUser.password);
-    await page.getByTestId('login-submit').click();
-
-    // 5. Verify redirect to /dashboard
+    // 4. A pessoa entra e cai na página inicial
+    await submitLogin(page, email, password);
     await page.waitForURL('**/dashboard');
-    await expect(page.getByTestId('dashboard-header')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /^Olá/ })).toBeVisible();
   });
 });
 
 test.describe('Login com credenciais inválidas', () => {
-  test('deve mostrar mensagem de erro genérica para credenciais incorretas', async ({ page }) => {
-    await page.goto('/login');
+  test('email inexistente mostra a mensagem genérica', async ({ page }) => {
+    await submitLogin(page, `naoexiste.${Date.now()}@${E2E_EMAIL_DOMAIN}`, 'SenhaErrada1');
 
-    // Try with wrong email
-    await page.getByTestId('login-email').fill('naoexiste@ejmc.com.br');
-    await page.getByTestId('login-password').fill('SenhaErrada1');
-    await page.getByTestId('login-submit').click();
-
-    // Verify generic error message (should NOT reveal which field is wrong)
-    const errorMessage = page.getByTestId('login-error');
-    await expect(errorMessage).toBeVisible();
-    await expect(errorMessage).toHaveText(/credenciais inválidas|email ou senha incorretos/i);
-
-    // Error message must NOT contain hints like "email não encontrado" or "senha incorreta"
-    await expect(errorMessage).not.toHaveText(/email não encontrado/i);
-    await expect(errorMessage).not.toHaveText(/senha incorreta/i);
+    const alert = loginAlert(page);
+    await expect(alert).toHaveText(GENERIC_ERROR);
+    await expect(alert).not.toHaveText(/não encontrado|senha incorreta/i);
   });
 
-  test('deve mostrar mensagem de erro genérica para senha errada com email válido', async ({
-    page,
-  }) => {
-    await page.goto('/login');
-
-    // Try with correct email but wrong password
-    await page.getByTestId('login-email').fill(TEST_USERS.membro.email);
-    await page.getByTestId('login-password').fill('SenhaCompletamenteErrada1');
-    await page.getByTestId('login-submit').click();
-
-    const errorMessage = page.getByTestId('login-error');
-    await expect(errorMessage).toBeVisible();
-    // Should be same generic message regardless of which credential is wrong
-    await expect(errorMessage).toHaveText(/credenciais inválidas|email ou senha incorretos/i);
+  test('senha errada de um email existente mostra a mesma mensagem', async ({ page }, testInfo) => {
+    await submitLogin(page, userFor('membro', testInfo).email, 'SenhaCompletamenteErrada1');
+    await expect(loginAlert(page)).toHaveText(GENERIC_ERROR);
   });
 
-  test('deve bloquear conta após 5 tentativas falhas consecutivas', async ({ page }) => {
-    await page.goto('/login');
+  test('a conta é bloqueada após 5 tentativas com falha', async ({ page }, testInfo) => {
+    const { email } = userFor('bloqueio', testInfo);
 
-    const targetEmail = `locktest.${Date.now()}@ejmc.com.br`;
-
-    // Make 5 failed attempts
     for (let i = 0; i < 5; i++) {
-      await page.getByTestId('login-email').fill(targetEmail);
-      await page.getByTestId('login-password').fill(`SenhaErrada${i}`);
-      await page.getByTestId('login-submit').click();
-
-      // Wait for error response before next attempt
-      await expect(page.getByTestId('login-error')).toBeVisible();
-
-      // Clear inputs for next attempt
-      if (i < 4) {
-        await page.getByTestId('login-email').clear();
-        await page.getByTestId('login-password').clear();
-      }
+      await submitLogin(page, email, `SenhaErrada${i}`);
+      await expect(loginAlert(page)).toBeVisible();
     }
 
-    // 6th attempt should show lockout message
-    await page.getByTestId('login-email').clear();
-    await page.getByTestId('login-password').clear();
-    await page.getByTestId('login-email').fill(targetEmail);
-    await page.getByTestId('login-password').fill('SenhaErrada5');
-    await page.getByTestId('login-submit').click();
-
-    // Verify lockout message
-    const lockoutMessage = page.getByTestId('login-error');
-    await expect(lockoutMessage).toBeVisible();
-    await expect(lockoutMessage).toHaveText(
-      /conta bloqueada|muitas tentativas|tente novamente em/i,
-    );
+    await submitLogin(page, email, 'SenhaErrada5');
+    await expect(loginAlert(page)).toHaveText(/conta bloqueada/i);
   });
 });

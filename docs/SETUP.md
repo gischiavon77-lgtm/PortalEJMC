@@ -104,8 +104,21 @@ npx prisma studio
 ```bash
 npm run dev      # http://localhost:3000
 npm run test     # Vitest (unit + propriedade)
-npm run test:e2e # Playwright
+npm run test:e2e # Playwright (ver abaixo)
 ```
+
+### Testes E2E (Playwright)
+
+1. Instale o navegador uma vez: `npx playwright install chromium`.
+2. Feche o `npm run dev` (os E2E sobem o próprio servidor na porta 3100 e os
+   dois disputariam a pasta `.next`).
+3. Rode `npm run test:e2e`.
+
+Os E2E usam o banco do `.env` (o `portal-ejmc-dev`). Antes de começar, criam
+usuários de teste `e2e.<papel>.<viewport>@example.com` com uma senha
+aleatória da execução; no fim, apagam o que esses usuários criaram e os
+desativam. Nesse servidor de teste, email e Google Calendar ficam desligados.
+O relatório fica em `playwright-report/` (`npx playwright show-report`).
 
 ## 7. Troubleshooting
 

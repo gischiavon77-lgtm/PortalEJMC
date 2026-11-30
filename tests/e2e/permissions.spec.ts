@@ -1,69 +1,36 @@
-import { test, expect } from './fixtures';
+import { test, expect, sidebarOf } from './fixtures';
 
 /**
- * E2E Tests: Permission control
- * Covers task 21.8 — membro tenta acessar /admin → 403.
+ * E2E: controle de permissão (Task 21.8).
+ * Membro não entra no /admin (vai para /403) nem usa a API de admin;
+ * admin entra normalmente.
  */
 
-test.describe('Controle de permissão — acesso restrito', () => {
-  test('membro deve ser redirecionado para /403 ao tentar acessar /admin', async ({
-    membroPage,
-  }) => {
-    // Directly navigate to admin area
+test.describe('Controle de permissão', () => {
+  test('membro é levado para /403 ao abrir /admin', async ({ membroPage }) => {
     await membroPage.goto('/admin');
-
-    // Should be redirected to the 403 page
-    await membroPage.waitForURL('**/403', { timeout: 10_000 });
-
-    // Verify we're on the 403 page
-    expect(membroPage.url()).toContain('/403');
+    await membroPage.waitForURL('**/403');
+    await expect(membroPage.getByRole('heading', { name: 'Acesso restrito' })).toBeVisible();
   });
 
-  test('página 403 deve exibir mensagem de "acesso restrito"', async ({ membroPage }) => {
-    await membroPage.goto('/admin');
-
-    // Wait for redirect to 403
-    await membroPage.waitForURL('**/403', { timeout: 10_000 });
-
-    // Verify the 403 page displays the appropriate message
-    await expect(
-      membroPage.getByText(/acesso restrito|sem permissão|não autorizado/i),
-    ).toBeVisible();
-  });
-
-  test('membro não deve ver o item "Admin" no menu de navegação', async ({ membroPage }) => {
+  test('membro não tem o item Admin no menu', async ({ membroPage }) => {
     await membroPage.goto('/dashboard');
-
-    // Desktop viewport — check sidebar items
-    await membroPage.setViewportSize({ width: 1440, height: 900 });
-
-    const sidebar = membroPage.getByTestId('sidebar');
-    const sidebarVisible = await sidebar.isVisible().catch(() => false);
-
-    if (sidebarVisible) {
-      // Admin menu item should NOT be visible for membro
-      await expect(sidebar.getByText('Admin')).not.toBeVisible();
-    }
+    const sidebar = sidebarOf(membroPage);
+    await expect(sidebar.getByRole('link', { name: 'Dashboard' })).toBeAttached();
+    await expect(sidebar.getByRole('link', { name: 'Admin' })).toHaveCount(0);
   });
 
-  test('admin deve conseguir acessar /admin normalmente', async ({ adminPage }) => {
+  test('membro recebe 403 na API de usuários', async ({ membroPage }) => {
+    const res = await membroPage.request.get('/api/users');
+    expect(res.status()).toBe(403);
+  });
+
+  test('admin abre /admin normalmente', async ({ adminPage }) => {
     await adminPage.goto('/admin');
-
-    // Should NOT be redirected — stays on /admin
-    await expect(adminPage).toHaveURL(/.*\/admin/);
-
-    // Admin page content should be visible
-    await expect(adminPage.getByTestId('admin-page-header')).toBeVisible();
-  });
-
-  test('membro não deve acessar rotas de configuração de admin', async ({ membroPage }) => {
-    // Try to access admin API endpoint directly via navigation
-    await membroPage.goto('/admin/users');
-
-    // Should be redirected to 403
-    await membroPage.waitForURL('**/403', { timeout: 10_000 });
+    await expect(adminPage).toHaveURL(/\/admin/);
     await expect(
-      membroPage.getByText(/acesso restrito|sem permissão|não autorizado/i),
+      adminPage.getByRole('heading', { level: 1, name: 'Gerenciar Contas' }),
     ).toBeVisible();
+    await expect(sidebarOf(adminPage).getByRole('link', { name: 'Admin' })).toBeAttached();
   });
 });

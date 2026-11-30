@@ -1,102 +1,89 @@
-import { test as base, type Page } from '@playwright/test';
+import { test as base, expect, type Browser, type Page, type TestInfo } from '@playwright/test';
+
+import { e2eEmail, e2eName, e2ePassword, type E2ERole } from './support/e2e-users';
 
 /**
- * Roles and credentials for E2E test sessions.
- * These match the seeded users in the database (prisma/seed.ts).
+ * Fixtures dos E2E: páginas já logadas por papel.
+ *
+ * Os usuários são do projeto em execução (mobile/tablet/desktop) — ver
+ * `support/e2e-users.ts`. A senha vem de `E2E_PASSWORD`, gerada pelo
+ * `global-setup.ts` a cada execução.
+ *
+ * Seletores por papel e rótulo acessível (`getByRole`/`getByLabel`), como
+ * o usuário enxerga a tela; `data-testid` só onde não há rótulo estável.
  */
-export const TEST_USERS = {
-  admin: {
-    email: 'admin@ejmc.com.br',
-    password: 'Admin123!',
-    name: 'Admin EJMC',
-    role: 'ADMIN',
-  },
-  diretor: {
-    email: 'diretor@ejmc.com.br',
-    password: 'Diretor123!',
-    name: 'Diretor EJMC',
-    role: 'DIRETOR',
-  },
-  coordenador: {
-    email: 'coordenador@ejmc.com.br',
-    password: 'Coord123!',
-    name: 'Coordenador EJMC',
-    role: 'COORDENADOR',
-  },
-  membro: {
-    email: 'membro@ejmc.com.br',
-    password: 'Membro123!',
-    name: 'Membro EJMC',
-    role: 'MEMBRO',
-  },
-} as const;
 
-type Role = keyof typeof TEST_USERS;
+export type { E2ERole };
 
-/**
- * Logs in a user via the login form.
- * Waits for redirect to /dashboard to confirm success.
- */
-async function loginAs(page: Page, role: Role): Promise<void> {
-  const user = TEST_USERS[role];
-
-  await page.goto('/login');
-  await page.getByTestId('login-email').fill(user.email);
-  await page.getByTestId('login-password').fill(user.password);
-  await page.getByTestId('login-submit').click();
-
-  // Wait for successful redirect to dashboard
-  await page.waitForURL('**/dashboard', { timeout: 15_000 });
+export function userFor(role: E2ERole, testInfo: TestInfo) {
+  const project = testInfo.project.name;
+  return { email: e2eEmail(role, project), name: e2eName(role, project) };
 }
 
 /**
- * Custom fixtures extending Playwright's base test.
- * Provides pre-authenticated page instances for each role.
+ * Preenche e envia o formulário de login (não espera o redirecionamento).
+ * Espera a rede assentar antes de clicar: sem o JavaScript carregado, o
+ * botão enviaria o formulário como HTML comum e o login não aconteceria.
  */
+export async function submitLogin(page: Page, email: string, password: string): Promise<void> {
+  await page.goto('/login', { waitUntil: 'networkidle' });
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Senha', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+}
+
+async function loggedInPage(browser: Browser, testInfo: TestInfo, role: E2ERole) {
+  // Contexto com as opções do projeto (viewport etc.) e a baseURL.
+  const { viewport, baseURL, userAgent, deviceScaleFactor, isMobile, hasTouch } =
+    testInfo.project.use;
+  const context = await browser.newContext({
+    viewport,
+    baseURL,
+    userAgent,
+    deviceScaleFactor,
+    isMobile,
+    hasTouch,
+  });
+  const page = await context.newPage();
+  await submitLogin(page, userFor(role, testInfo).email, e2ePassword());
+  await page.waitForURL('**/dashboard', { timeout: 60_000 });
+  return { context, page };
+}
+
 type Fixtures = {
   adminPage: Page;
   diretorPage: Page;
   coordenadorPage: Page;
   membroPage: Page;
-  loginAs: (page: Page, role: Role) => Promise<void>;
 };
 
+function roleFixture(role: E2ERole) {
+  return async (
+    { browser }: { browser: Browser },
+    use: (page: Page) => Promise<void>,
+    testInfo: TestInfo,
+  ) => {
+    const { context, page } = await loggedInPage(browser, testInfo, role);
+    await use(page);
+    await context.close();
+  };
+}
+
 export const test = base.extend<Fixtures>({
-  adminPage: async ({ browser }, use) => {
-    const context = await browser.newContext();
-    const page = await context.newPage();
-    await loginAs(page, 'admin');
-    await use(page);
-    await context.close();
-  },
-
-  diretorPage: async ({ browser }, use) => {
-    const context = await browser.newContext();
-    const page = await context.newPage();
-    await loginAs(page, 'diretor');
-    await use(page);
-    await context.close();
-  },
-
-  coordenadorPage: async ({ browser }, use) => {
-    const context = await browser.newContext();
-    const page = await context.newPage();
-    await loginAs(page, 'coordenador');
-    await use(page);
-    await context.close();
-  },
-
-  membroPage: async ({ browser }, use) => {
-    const context = await browser.newContext();
-    const page = await context.newPage();
-    await loginAs(page, 'membro');
-    await use(page);
-    await context.close();
-  },
-
-  loginAs: async ({}, use) => {
-    await use(loginAs);
-  },
+  adminPage: roleFixture('admin'),
+  diretorPage: roleFixture('diretor'),
+  coordenadorPage: roleFixture('coordenador'),
+  membroPage: roleFixture('membro'),
 });
 
-export { expect } from '@playwright/test';
+/** Mensagem de erro/aviso do formulário de login (o Next.js tem outro `role=alert` na página). */
+export function loginAlert(page: Page) {
+  return page.locator('form [role="alert"]');
+}
+
+/** Sidebar do portal (fixa a partir de 768px; menu recolhível no celular). */
+export function sidebarOf(page: Page) {
+  return page.locator('#portal-sidebar');
+}
+
+export { expect };

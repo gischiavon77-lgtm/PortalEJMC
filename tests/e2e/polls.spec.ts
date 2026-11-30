@@ -1,87 +1,46 @@
 import { test, expect } from './fixtures';
 
 /**
- * E2E Tests: Polls (Enquetes)
- * Covers task 21.5 — criação e votação em enquete.
+ * E2E: enquetes (Task 21.5).
+ * Diretor cria a enquete; membro vota com um clique e pode trocar o
+ * voto, mas continua com um voto só (não vota duas vezes).
  */
 
-test.describe('Enquetes — criação e votação', () => {
-  const pollData = {
-    title: `Enquete E2E ${Date.now()}`,
-    description: 'Enquete criada automaticamente pelo teste E2E',
-    options: ['Opção A', 'Opção B', 'Opção C'],
-  };
+test.describe('Enquetes', () => {
+  test('diretor cria, membro vota e troca o voto sem duplicar', async ({
+    diretorPage,
+    membroPage,
+  }, testInfo) => {
+    const title = `Enquete E2E ${testInfo.project.name} ${Date.now()}`;
+    const options = ['Opção A', 'Opção B', 'Opção C'];
 
-  test('diretor deve criar uma nova enquete', async ({ diretorPage }) => {
+    // 1. Diretor cria a enquete com três opções
     await diretorPage.goto('/enquetes');
+    await diretorPage.getByRole('button', { name: /nova enquete/i }).click();
 
-    // Click "Nova enquete" button
-    await diretorPage.getByTestId('new-poll-btn').click();
-
-    // Fill the poll form
-    await diretorPage.getByTestId('poll-title').fill(pollData.title);
-    await diretorPage.getByTestId('poll-description').fill(pollData.description);
-
-    // Add options
-    for (let i = 0; i < pollData.options.length; i++) {
-      if (i >= 2) {
-        // First 2 options are available by default, add more
-        await diretorPage.getByTestId('add-option-btn').click();
-      }
-      await diretorPage.getByTestId(`poll-option-${i}`).fill(pollData.options[i]);
+    const dialog = diretorPage.getByRole('dialog', { name: 'Nova enquete' });
+    await dialog.getByLabel('Título').fill(title);
+    await dialog.getByLabel('Descrição').fill('Enquete criada pelo teste E2E.');
+    await dialog.getByRole('button', { name: /adicionar opção/i }).click();
+    for (let i = 0; i < options.length; i++) {
+      await dialog.getByLabel(`Opção ${i + 1}`, { exact: true }).fill(options[i]);
     }
+    await dialog.getByRole('button', { name: 'Criar enquete' }).click();
+    await expect(diretorPage.getByText('Enquete criada com sucesso!')).toBeVisible();
 
-    // Submit the poll
-    await diretorPage.getByTestId('submit-poll-btn').click();
-
-    // Verify success message or redirect
-    await expect(diretorPage.getByText(/enquete criada|sucesso/i)).toBeVisible();
-
-    // Verify poll appears in the list
-    await diretorPage.goto('/enquetes');
-    await expect(diretorPage.getByText(pollData.title)).toBeVisible();
-  });
-
-  test('membro deve votar em uma enquete', async ({ membroPage }) => {
+    // 2. Membro vota na opção A
     await membroPage.goto('/enquetes');
+    const poll = membroPage.getByRole('article', { name: title });
+    await poll.getByRole('button', { name: 'Votar em: Opção A' }).click();
+    await expect(membroPage.getByText('Voto registrado com sucesso!')).toBeVisible();
+    await expect(poll.getByLabel('Seu voto atual: Opção A')).toBeVisible();
+    await expect(poll).toContainText('1 voto');
 
-    // Find an active poll and click on it
-    const pollCard = membroPage
-      .getByTestId('polls-list')
-      .locator('[data-testid="poll-card"]')
-      .first();
-    await pollCard.click();
-
-    // Select an option to vote
-    const voteOption = membroPage.getByTestId('poll-option-vote-0');
-    await voteOption.click();
-
-    // Confirm vote
-    await membroPage.getByTestId('confirm-vote-btn').click();
-
-    // Verify vote was registered
-    await expect(membroPage.getByText(/voto registrado|votou/i)).toBeVisible();
-  });
-
-  test('membro não deve conseguir votar duas vezes na mesma enquete', async ({ membroPage }) => {
-    await membroPage.goto('/enquetes');
-
-    // Find a poll we already voted on
-    const pollCard = membroPage
-      .getByTestId('polls-list')
-      .locator('[data-testid="poll-card"]')
-      .first();
-    await pollCard.click();
-
-    // Try to vote again
-    const voteOption = membroPage.getByTestId('poll-option-vote-1');
-    await voteOption.click();
-
-    await membroPage.getByTestId('confirm-vote-btn').click();
-
-    // Verify duplicate vote is blocked
-    await expect(
-      membroPage.getByText(/já votou|voto duplicado|não é possível votar novamente/i),
-    ).toBeVisible();
+    // 3. Troca para a opção B: o voto muda, o total continua 1
+    await poll.getByRole('button', { name: 'Votar em: Opção B' }).click();
+    await expect(poll.getByLabel('Seu voto atual: Opção B')).toBeVisible();
+    await expect(poll.getByRole('button', { name: 'Votar em: Opção A' })).toBeVisible();
+    await expect(poll).toContainText('1 voto');
+    await expect(poll).not.toContainText('2 votos');
   });
 });

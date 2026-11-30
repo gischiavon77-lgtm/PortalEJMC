@@ -1,81 +1,43 @@
-import { test, expect } from './fixtures';
+import { test, expect, userFor } from './fixtures';
 
 /**
- * E2E Tests: Announcements (Comunicados)
- * Covers task 21.7 — criação de comunicado e visualização no mural.
+ * E2E: comunicados (Task 21.7).
+ * Coordenador publica; o comunicado aparece no mural com título,
+ * conteúdo, autor e data; membro lê mas não vê o botão de publicar.
  */
 
-test.describe('Comunicados — criação e visualização no mural', () => {
-  const announcementData = {
-    title: `Comunicado E2E ${Date.now()}`,
-    content:
-      'Este é um comunicado criado automaticamente pelo teste E2E do Portal EJMC. ' +
-      'Verificando que o fluxo de criação e exibição funciona corretamente.',
-  };
+test.describe('Comunicados', () => {
+  test('coordenador publica e o membro lê no mural', async ({
+    coordenadorPage,
+    membroPage,
+  }, testInfo) => {
+    const title = `Comunicado E2E ${testInfo.project.name} ${Date.now()}`;
+    const content = 'Comunicado criado pelo teste E2E do Portal EJMC.';
 
-  test('coordenador deve criar um novo comunicado', async ({ coordenadorPage }) => {
     await coordenadorPage.goto('/comunicados');
+    await coordenadorPage.getByRole('button', { name: /novo comunicado/i }).click();
 
-    // Click "Novo comunicado" button
-    const newBtn = coordenadorPage.getByTestId('new-announcement-btn');
-    await expect(newBtn).toBeVisible();
-    await newBtn.click();
+    const dialog = coordenadorPage.getByRole('dialog', { name: 'Novo comunicado' });
+    await dialog.getByLabel('Título').fill(title);
+    await dialog.getByLabel(/conteúdo/i).fill(content);
+    await dialog.getByRole('button', { name: 'Publicar comunicado' }).click();
 
-    // Fill the announcement form
-    await coordenadorPage.getByTestId('announcement-title').fill(announcementData.title);
-    await coordenadorPage.getByTestId('announcement-content').fill(announcementData.content);
+    await expect(coordenadorPage.getByText('Comunicado publicado com sucesso!')).toBeVisible();
 
-    // Submit
-    await coordenadorPage.getByTestId('submit-announcement-btn').click();
-
-    // Verify success
-    await expect(
-      coordenadorPage.getByText(/comunicado criado|publicado com sucesso/i),
-    ).toBeVisible();
-  });
-
-  test('comunicado deve aparecer no mural após criação', async ({ coordenadorPage }) => {
-    await coordenadorPage.goto('/comunicados');
-
-    // The most recent announcement should be visible (mural shows newest first)
-    // Look for the announcement we created (or any recent one)
-    const muralList = coordenadorPage.getByTestId('announcements-list');
-    await expect(muralList).toBeVisible();
-
-    // Verify at least one announcement card is displayed
-    const firstCard = muralList.locator('[data-testid="announcement-card"]').first();
-    await expect(firstCard).toBeVisible();
-
-    // Verify card has title, content, author, and date
-    await expect(firstCard.getByTestId('announcement-card-title')).toBeVisible();
-    await expect(firstCard.getByTestId('announcement-card-content')).toBeVisible();
-    await expect(firstCard.getByTestId('announcement-card-author')).toBeVisible();
-    await expect(firstCard.getByTestId('announcement-card-date')).toBeVisible();
-  });
-
-  test('membro NÃO deve ver o botão "Novo comunicado"', async ({ membroPage }) => {
+    // No mural do membro: título, conteúdo, autor e data
     await membroPage.goto('/comunicados');
-
-    // Membro should see the announcements list (read access)
-    const muralList = membroPage.getByTestId('announcements-list');
-    await expect(muralList).toBeVisible();
-
-    // But should NOT see the "Novo comunicado" button (no create permission)
-    const newBtn = membroPage.getByTestId('new-announcement-btn');
-    await expect(newBtn).not.toBeVisible();
+    const card = membroPage
+      .getByRole('feed', { name: 'Mural de comunicados' })
+      .getByRole('article', { name: title });
+    await expect(card).toBeVisible();
+    await expect(card).toContainText(content);
+    await expect(card).toContainText(userFor('coordenador', testInfo).name);
+    await expect(card.locator('time')).toBeVisible();
   });
 
-  test('membro deve conseguir visualizar comunicados no mural', async ({ membroPage }) => {
+  test('membro não vê o botão "Novo comunicado"', async ({ membroPage }) => {
     await membroPage.goto('/comunicados');
-
-    // Membro should still be able to read all announcements
-    const muralList = membroPage.getByTestId('announcements-list');
-    await expect(muralList).toBeVisible();
-
-    const cards = muralList.locator('[data-testid="announcement-card"]');
-    const count = await cards.count();
-
-    // There should be at least one announcement visible
-    expect(count).toBeGreaterThan(0);
+    await expect(membroPage.getByRole('heading', { level: 1, name: 'Comunicados' })).toBeVisible();
+    await expect(membroPage.getByRole('button', { name: /novo comunicado/i })).toHaveCount(0);
   });
 });
