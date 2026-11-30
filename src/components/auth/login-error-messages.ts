@@ -65,15 +65,28 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
  * Regras:
  *   - `null`/`undefined` → `null` (sem banner de erro).
  *   - Código presente em `ERROR_MESSAGES` → mensagem específica.
- *   - Qualquer outro valor (incluindo string vazia, códigos desconhecidos
- *     e o genérico `CredentialsSignin`) → `GENERIC_CREDENTIALS_MESSAGE`.
+ *   - Qualquer outro valor (incluindo string vazia, códigos desconhecidos,
+ *     nomes do protótipo como `toString` e o genérico `CredentialsSignin`)
+ *     → `GENERIC_CREDENTIALS_MESSAGE`.
  *
  * Esta função é o ponto único onde a Property 1 é enforced no cliente.
  * Validada por `tests/unit/login-error-messages.test.ts`.
  */
+/**
+ * Mensagem específica de um código previsto, ou `undefined`.
+ *
+ * Só aceita as chaves próprias de `ERROR_MESSAGES`: nomes herdados do
+ * protótipo (`toString`, `constructor`, `__proto__`, …) não são códigos de
+ * erro. Sem essa checagem, `/login?error=toString` devolveria uma função
+ * em vez de texto.
+ */
+function knownMessage(code: string): string | undefined {
+  return Object.hasOwn(ERROR_MESSAGES, code) ? ERROR_MESSAGES[code] : undefined;
+}
+
 export function resolveErrorMessage(code: string | null | undefined): string | null {
   if (code === null || code === undefined) return null;
-  return ERROR_MESSAGES[code] ?? GENERIC_CREDENTIALS_MESSAGE;
+  return knownMessage(code) ?? GENERIC_CREDENTIALS_MESSAGE;
 }
 
 /**
@@ -93,6 +106,6 @@ export function resolveSignInError(result: {
   code?: string | null;
 }): string | null {
   if (!result.error) return null;
-  if (result.code && Object.hasOwn(ERROR_MESSAGES, result.code)) return ERROR_MESSAGES[result.code];
-  return resolveErrorMessage(result.error) ?? GENERIC_CREDENTIALS_MESSAGE;
+  const specific = result.code ? knownMessage(result.code) : undefined;
+  return specific ?? resolveErrorMessage(result.error) ?? GENERIC_CREDENTIALS_MESSAGE;
 }

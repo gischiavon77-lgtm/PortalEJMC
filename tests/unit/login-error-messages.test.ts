@@ -51,6 +51,20 @@ describe('resolveErrorMessage — mensagem genérica (Property 1 / Req 1.2)', ()
   });
 });
 
+describe('resolveErrorMessage — nomes herdados do protótipo', () => {
+  // `/login?error=toString` chega aqui como o código 'toString'. Antes da
+  // correção, `ERROR_MESSAGES['toString']` devolvia a função herdada de
+  // Object.prototype em vez de uma mensagem.
+  it.each(['toString', 'constructor', '__proto__', 'hasOwnProperty', 'valueOf'])(
+    '"%s" (ex.: /login?error=%s) cai na mensagem genérica',
+    (code) => {
+      const message = resolveErrorMessage(code);
+      expect(typeof message).toBe('string');
+      expect(message).toBe(GENERIC_CREDENTIALS_MESSAGE);
+    },
+  );
+});
+
 describe('resolveErrorMessage — ausência de erro', () => {
   it('retorna null para null', () => {
     expect(resolveErrorMessage(null)).toBeNull();

@@ -57,6 +57,12 @@ test.describe('Login com credenciais inválidas', () => {
     await expect(loginAlert(page)).toHaveText(GENERIC_ERROR);
   });
 
+  test('/login?error=toString mostra a mensagem genérica', async ({ page }) => {
+    // Nome herdado do protótipo não é código de erro previsto.
+    await page.goto('/login?error=toString', { waitUntil: 'networkidle' });
+    await expect(loginAlert(page)).toHaveText(GENERIC_ERROR);
+  });
+
   test('a conta é bloqueada após 5 tentativas com falha', async ({ page }, testInfo) => {
     const { email } = userFor('bloqueio', testInfo);
 
