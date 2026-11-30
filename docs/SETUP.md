@@ -110,15 +110,25 @@ npm run test:e2e # Playwright (ver abaixo)
 ### Testes E2E (Playwright)
 
 1. Instale o navegador uma vez: `npx playwright install chromium`.
-2. Feche o `npm run dev` (os E2E sobem o próprio servidor na porta 3100 e os
+2. Libere o banco de desenvolvimento: no `.env`, defina
+   `E2E_ALLOWED_DB_REFS` com o identificador do projeto `portal-ejmc-dev`
+   (o trecho antes de `.supabase.co` em `SUPABASE_URL`). **Nunca** coloque o
+   projeto de produção.
+3. Feche o `npm run dev` (os E2E sobem o próprio servidor na porta 3100 e os
    dois disputariam a pasta `.next`).
-3. Rode `npm run test:e2e`.
+4. Rode `npm run test:e2e`.
 
 Os E2E usam o banco do `.env` (o `portal-ejmc-dev`). Antes de começar, criam
 usuários de teste `e2e.<papel>.<viewport>@example.com` com uma senha
 aleatória da execução; no fim, apagam o que esses usuários criaram e os
 desativam. Nesse servidor de teste, email e Google Calendar ficam desligados.
 O relatório fica em `playwright-report/` (`npx playwright show-report`).
+
+**Trava de segurança:** os usuários de teste não vêm de nenhum seed; só a
+preparação dos E2E os cria. Ela se recusa a rodar ("[e2e] Recusado: …") se o
+banco não for local nem um projeto listado em `E2E_ALLOWED_DB_REFS`, ou se
+`NODE_ENV=production` ou `VERCEL` estiverem definidas. Assim os E2E nunca
+criam nem apagam dados em produção.
 
 ## 7. Troubleshooting
 

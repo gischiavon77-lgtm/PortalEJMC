@@ -4,6 +4,10 @@
  * Usa o mesmo `DATABASE_URL` do app (lido do `.env`) e a mesma regra de
  * SSL de `src/lib/prisma.ts`, mas sem log de queries.
  *
+ * Antes de conectar, `assertE2EDatabase` (`db-guard.ts`) recusa qualquer
+ * banco que não seja local ou um projeto listado em `E2E_ALLOWED_DB_REFS`;
+ * em produção, os E2E não rodam.
+ *
  * Só mexe em dados dos usuários de teste (`e2e.*@example.com`):
  *   - `prepareE2EUsers`: cria/atualiza os usuários, ativa, zera o bloqueio
  *     de login e grava a senha da execução.
@@ -18,6 +22,8 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
+import { assertE2EDatabase } from './db-guard';
+
 import {
   E2E_EMAIL_DOMAIN,
   E2E_PROJECTS,
@@ -31,6 +37,7 @@ import {
 
 export function createE2EPrisma(): PrismaClient {
   const connectionString = process.env.DATABASE_URL;
+  assertE2EDatabase(connectionString, process.env);
   if (!connectionString) throw new Error('DATABASE_URL não está definida no .env.');
   const url = connectionString.includes('sslmode=')
     ? connectionString
