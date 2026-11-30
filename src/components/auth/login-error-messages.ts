@@ -33,20 +33,17 @@ import { AUTH_ERROR_CODES } from '@/lib/auth-errors';
  * inexistente, senha errada e qualquer outro erro não mapeado, para
  * preservar a Property 1 (Req 1.2).
  */
-export const GENERIC_CREDENTIALS_MESSAGE =
-  'Credenciais inválidas. Verifique seu email e senha.';
+export const GENERIC_CREDENTIALS_MESSAGE = 'Credenciais inválidas. Verifique seu email e senha.';
 
 /**
  * Mapa de códigos para mensagens. Códigos não presentes aqui caem no
  * fallback genérico via `resolveErrorMessage`.
  */
 export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
-  [AUTH_ERROR_CODES.ACCOUNT_PENDING]:
-    'Sua conta está aguardando aprovação de um administrador.',
+  [AUTH_ERROR_CODES.ACCOUNT_PENDING]: 'Sua conta está aguardando aprovação de um administrador.',
   [AUTH_ERROR_CODES.ACCOUNT_INACTIVE]:
     'Esta conta está desativada. Entre em contato com um administrador.',
-  [AUTH_ERROR_CODES.ACCOUNT_REJECTED]:
-    'Sua solicitação de cadastro foi recusada.',
+  [AUTH_ERROR_CODES.ACCOUNT_REJECTED]: 'Sua solicitação de cadastro foi recusada.',
   [AUTH_ERROR_CODES.ACCOUNT_LOCKED]:
     'Conta bloqueada por excesso de tentativas. Tente novamente em alguns minutos.',
   [AUTH_ERROR_CODES.SESSION_EXPIRED]:
@@ -56,8 +53,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   AccessDenied: 'Não foi possível concluir a autenticação com o Google.',
   OAuthCallback: 'A autenticação com o Google não foi concluída.',
   OAuthSignin: 'Não foi possível iniciar a autenticação com o Google.',
-  OAuthAccountNotLinked:
-    'Esta conta Google não está vinculada a um usuário ativo do Portal.',
+  OAuthAccountNotLinked: 'Esta conta Google não está vinculada a um usuário ativo do Portal.',
   // Fallback explícito do NextAuth para credenciais — mensagem genérica.
   CredentialsSignin: GENERIC_CREDENTIALS_MESSAGE,
 };
@@ -75,9 +71,28 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
  * Esta função é o ponto único onde a Property 1 é enforced no cliente.
  * Validada por `tests/unit/login-error-messages.test.ts`.
  */
-export function resolveErrorMessage(
-  code: string | null | undefined,
-): string | null {
+export function resolveErrorMessage(code: string | null | undefined): string | null {
   if (code === null || code === undefined) return null;
   return ERROR_MESSAGES[code] ?? GENERIC_CREDENTIALS_MESSAGE;
+}
+
+/**
+ * Mensagem para o resultado de `signIn('credentials', { redirect: false })`.
+ *
+ * No NextAuth 5, um erro lançado no `authorize` (ex.: `AccountPendingError`)
+ * chega com `error: 'CredentialsSignin'` e o código específico em `code`
+ * (`'AccountPending'`, `'AccountLocked'`, …). Por isso `code` tem
+ * prioridade: com só o `error`, toda recusa viraria a mensagem genérica.
+ *
+ * Código desconhecido (inclusive o `'credentials'` padrão do NextAuth para
+ * email/senha errados) cai na mensagem genérica (Property 1).
+ * Sem erro → `null`.
+ */
+export function resolveSignInError(result: {
+  error?: string | null;
+  code?: string | null;
+}): string | null {
+  if (!result.error) return null;
+  if (result.code && Object.hasOwn(ERROR_MESSAGES, result.code)) return ERROR_MESSAGES[result.code];
+  return resolveErrorMessage(result.error) ?? GENERIC_CREDENTIALS_MESSAGE;
 }

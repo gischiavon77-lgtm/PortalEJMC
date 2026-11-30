@@ -38,7 +38,11 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 
-import { GENERIC_CREDENTIALS_MESSAGE, resolveErrorMessage } from './login-error-messages';
+import {
+  GENERIC_CREDENTIALS_MESSAGE,
+  resolveErrorMessage,
+  resolveSignInError,
+} from './login-error-messages';
 
 const DEFAULT_CALLBACK_URL = '/dashboard';
 
@@ -85,10 +89,9 @@ export function LoginForm() {
       }
 
       if (result.error) {
-        // O NextAuth pode devolver o código específico (`AccountPending`,
-        // `AccountLocked`, …) ou apenas `CredentialsSignin`. Em ambos os
-        // casos, `resolveErrorMessage` retorna a mensagem correta.
-        setErrorMessage(resolveErrorMessage(result.error) ?? GENERIC_CREDENTIALS_MESSAGE);
+        // No NextAuth 5 o código específico (`AccountPending`, `AccountLocked`,
+        // …) vem em `result.code`; `result.error` é sempre `CredentialsSignin`.
+        setErrorMessage(resolveSignInError(result) ?? GENERIC_CREDENTIALS_MESSAGE);
         return;
       }
 

@@ -19,6 +19,7 @@ import {
   ERROR_MESSAGES,
   GENERIC_CREDENTIALS_MESSAGE,
   resolveErrorMessage,
+  resolveSignInError,
 } from '@/components/auth/login-error-messages';
 import { AUTH_ERROR_CODES } from '@/lib/auth-errors';
 
@@ -26,9 +27,7 @@ describe('resolveErrorMessage — mensagem genérica (Property 1 / Req 1.2)', ()
   // **Validates: Requirement 1.2** — credenciais inválidas devem produzir
   // a mesma mensagem, independentemente do motivo real da falha.
   it('retorna a mensagem genérica para "CredentialsSignin"', () => {
-    expect(resolveErrorMessage('CredentialsSignin')).toBe(
-      GENERIC_CREDENTIALS_MESSAGE,
-    );
+    expect(resolveErrorMessage('CredentialsSignin')).toBe(GENERIC_CREDENTIALS_MESSAGE);
   });
 
   it('retorna a mensagem genérica para um código desconhecido', () => {
@@ -79,5 +78,39 @@ describe('resolveErrorMessage — códigos específicos não recaem no genérico
   ])('retorna a mensagem específica para %s', (code) => {
     expect(resolveErrorMessage(code)).toBe(ERROR_MESSAGES[code]);
     expect(resolveErrorMessage(code)).not.toBe(GENERIC_CREDENTIALS_MESSAGE);
+  });
+});
+
+describe('resolveSignInError — resultado do signIn do NextAuth 5', () => {
+  // No NextAuth 5 o código específico vem em `code`; `error` é sempre
+  // 'CredentialsSignin'. Antes desta correção o formulário lia só `error`
+  // e conta pendente/bloqueada via a mensagem genérica.
+  it.each([
+    AUTH_ERROR_CODES.ACCOUNT_PENDING,
+    AUTH_ERROR_CODES.ACCOUNT_INACTIVE,
+    AUTH_ERROR_CODES.ACCOUNT_REJECTED,
+    AUTH_ERROR_CODES.ACCOUNT_LOCKED,
+  ])('usa a mensagem específica quando code = %s', (code) => {
+    expect(resolveSignInError({ error: 'CredentialsSignin', code })).toBe(ERROR_MESSAGES[code]);
+  });
+
+  it('email ou senha errados (code padrão "credentials") dão a mensagem genérica', () => {
+    expect(resolveSignInError({ error: 'CredentialsSignin', code: 'credentials' })).toBe(
+      GENERIC_CREDENTIALS_MESSAGE,
+    );
+    expect(resolveSignInError({ error: 'CredentialsSignin' })).toBe(GENERIC_CREDENTIALS_MESSAGE);
+  });
+
+  it('código desconhecido não vaza: cai na mensagem genérica', () => {
+    expect(resolveSignInError({ error: 'CredentialsSignin', code: 'toString' })).toBe(
+      GENERIC_CREDENTIALS_MESSAGE,
+    );
+    expect(resolveSignInError({ error: 'CredentialsSignin', code: 'UserNotFound' })).toBe(
+      GENERIC_CREDENTIALS_MESSAGE,
+    );
+  });
+
+  it('sem erro, não há mensagem', () => {
+    expect(resolveSignInError({ error: undefined, code: undefined })).toBeNull();
   });
 });
